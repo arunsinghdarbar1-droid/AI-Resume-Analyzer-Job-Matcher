@@ -21,4 +21,6 @@ jobs:
           python -m coverage run --source=app -m unittest -v
           python -m coverage report -m
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          npm install --ignore-scripts --no-save --no-package-lock pdfjs-dist@5.6.205
+          python build_offline.py
           python browser_test.py
