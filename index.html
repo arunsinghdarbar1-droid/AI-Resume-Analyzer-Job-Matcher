@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoleLens · Resume & job matcher</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f9;color:#192039;font:15px/1.5 system-ui}header{background:#171933;color:white}nav,main{max-width:1140px;margin:auto;padding:18px 24px}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}nav b{font-size:21px;letter-spacing:-1px}nav b:before{content:"◈";color:#a9f1cd;margin-right:9px}nav small{color:#aceccc}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1.8px;margin:10px 0 0}p{color:#58637a;margin:4px 0 18px}article{display:grid;grid-template-columns: 38% 1fr;gap:22px;align-items:start}section{background:white;border:1px solid #e0e3ef;border-radius:18px;padding:22px}h2{font-size:19px;margin:0 0 12px}button,input,textarea{font:inherit}button{cursor:pointer;border:0;color:#5442c8;background:#eeebff;padding:8px 13px;border-radius:9px;font-weight:600;font-size:14px}button:hover{filter:brightness(.96)}label{display:block;font-weight:600;margin:12px 0 6px}input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #d9ddea;background:#fafbfe;color:inherit}textarea{resize:vertical}input{border-style:dashed;font-size:13px}#run{background:#5744d5;color:white;width:100%;padding:14px;margin-top:12px}#error{color:#ad2727}small,summary{font-size:13px}summary{cursor:pointer}details{border-top:1px solid #e7e9f3;padding:13px 0}summary b{font-size:16px}summary strong{float:right;color:#5140c7}progress{width:100%;height:9px;accent-color:#6951dc}span{display:inline-block;padding:4px 9px;background:#ddf7ec;color:#14604e;border-radius:7px;margin:3px;font-size:13px}.gap{background:#fff0dc;color:#894308}#results p{margin:10px 0}#results h3{font-size:13px;margin:12px 0 3px}#results small{color:#59677b}footer{margin:15px 0;color:#555e72}button:disabled{opacity:.55} @media(max-width:760px){article{grid-template-columns:1fr}main{padding:12px}section{padding:16px}}
+</style>
+<header><nav><b>RoleLens</b><small>● Local processing</small></nav></header>
+<main><h1>Find your strongest job match</h1><p>Compare six sample roles and your own job description. See which skills your resume mentions.</p>
+<article><section><div class="row"><h2>Resume</h2><button id="sample">Try sample</button></div>
+<label for="file">Upload PDF, DOCX or TXT · 3 MB max</label><input type="file" id="file" accept=".pdf,.docx,.txt">
+<label for="resume">Or paste resume text</label><textarea id="resume" rows="5" placeholder="Experience, projects, skills…" maxlength="60000"></textarea>
+<label for="job">Target job description (optional)</label><textarea id="job" rows="4" maxlength="20000" placeholder="Paste a real job listing here…"></textarea>
+<button id="run">Analyze matches →</button><div id="error" role="alert"></div></section>
+<section><div class="row"><h2>Ranked matches</h2><button id="save" disabled>Save report</button></div>
+<div id="results" aria-live="polite"><p>Try the sample to explore results without sharing a resume.</p></div>
+<footer><small>Line numbers refer to extracted text. 70% listed skill overlap + 30% TF-IDF text similarity. Text only if no skills are recognized. Scores measure wording overlap, not hiring probability.</small></footer></section></article>
+<footer>RoleLens · Arun Singh Panwar · Sample roles are illustrative. No live vacancies or external AI services.</footer></main>
+<script>
+const $=id=>document.getElementById(id);
+let report=[];
+function reset(){report=[];$('save').disabled=true;$('results').textContent='Run analysis to refresh your results.';$('error').textContent=''}
+$('file').onchange=()=>{reset();if($('file').files.length)$('resume').value=''};
+$('resume').oninput=()=>{reset();$('file').value=''};$('job').oninput=reset;
+function add(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function render(){
+ const root=$('results');root.replaceChildren();
+ report.forEach((r,i)=>{
+ const box=add(root,'details','');box.open=!i||r.title==='Your job description';
+ const title=add(box,'summary','');add(title,'strong',r.score+'%');add(title,'b',r.title);
+ const bar=add(title,'progress','');bar.max=100;bar.value=r.score;
+ add(box,'p',r.description);add(box,'small','Text similarity '+r.similarity+'% · '+r.matched.length+' of '+(r.matched.length+r.missing.length)+' recognized skills mentioned');
+ for(const [label,terms] of [['Mentioned',r.matched],['Not found in resume',r.missing]]){
+ add(box,'h3',label);if(!terms.length)add(box,'small','None');
+ terms.forEach(t=>add(box,'span',r.evidence[t]?t+' · line '+r.evidence[t]:t).className=terms===r.missing?'gap':'')}
+ if(r.missing.length)add(box,'p','Next step — If you have used '+r.missing[0]+', describe a project and its outcome. Otherwise, practice it before listing it.');
+ });$('save').disabled=false
+}
+$('run').onclick=async()=>{
+ reset();$('run').disabled=true;const f=$('file').files[0];
+ try{
+ const data={resume:$('resume').value,job:$('job').value};
+ if(f){if(f.size>3000000||!f.size)throw Error('Choose a non-empty file under 3 MB.');
+ data.name=f.name;data.file=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=()=>no(Error('File read failed'));reader.readAsDataURL(f)})}
+ const res=await fetch('/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const rows=await res.json();if(!res.ok)throw Error(rows.error);report=rows;render()
+ }catch(e){$('results').textContent='';$('error').textContent=e.message}finally{$('run').disabled=false}
+};
+$('sample').onclick=()=>{$('file').value='';$('resume').value='Analyzed sales trends in Python and SQL. Built Power BI dashboards and automated Excel reports using pandas.';$('job').value='Reporting intern with Excel, SQL, Python, and Tableau experience.';$('run').click()};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report.map(r=>r.title+' — '+r.score+'%\nMentioned: '+r.matched.map(t=>r.evidence[t]?t+' (line '+r.evidence[t]+')':t).join(', ')+'\nNot found: '+r.missing.join(', ')).join('\n\n')],{type:'text/plain'}));a.download='RoleLens-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+</script></html>

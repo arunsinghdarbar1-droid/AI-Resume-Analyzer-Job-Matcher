@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Personal documents and exported reports
+.venv/
+__pycache__/
+*.pdf
+*.docx
+.env
+RoleLens-report.txt
