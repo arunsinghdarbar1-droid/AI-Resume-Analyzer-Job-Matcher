@@ -225,7 +225,9 @@ async function readPdf(bytes){
  const lib=moduleURL(pdfAssets[0]),worker=moduleURL(pdfAssets[1]);
  let task;
  try{
-  const pdf=await import(lib);pdf.GlobalWorkerOptions.workerSrc=worker;
+  const pdf=await import(lib);
+  globalThis.pdfjsWorker=await import(worker);
+  pdf.GlobalWorkerOptions.workerSrc=worker;
   task=pdf.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true});
   const doc=await task.promise;
   if(doc.numPages>20)throw Error();
@@ -256,7 +258,7 @@ async function loadFile(f){
    if(!response.ok)throw Error();t=(await response.json()).text
   }else throw Error();
   fillProfile(t)
- }catch(e){$('alert').textContent='Could not read this file. Use a text PDF (up to 20 pages), DOCX or paste resume text.'}
+ }catch(e){console.warn('Import error',e.name,e.message);$('alert').textContent='Could not read this file. Use a text PDF (up to 20 pages), DOCX or paste resume text.'}
  finally{importing=false;$('match').disabled=false;$('file').value=''}
 }
 $('file').onchange=()=>loadFile($('file').files[0]);

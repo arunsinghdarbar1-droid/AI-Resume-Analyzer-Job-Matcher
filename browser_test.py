@@ -28,6 +28,7 @@ def check(browser, url):
     page = browser.new_page()
     page.set_default_timeout(10000)
     page.on("pageerror", lambda e: print("Page error", e))
+    page.on("console", lambda m: print("Browser:",m.text[:300]) if m.type in ("error","warning") else None)
     page.goto(url)
     assert page.is_visible("#auth")
     page.click('#toggle')
@@ -39,6 +40,7 @@ def check(browser, url):
     assert page.inner_text('#hello')=='Example Tester!'
     page.click('#skip')
     for name,data in [('resume.docx',word),('resume.pdf',pdf)]:
+        print("Importing", name)
         page.set_input_files('#file',dict(name=name,mimeType='application/octet-stream',buffer=data.getvalue()))
         page.wait_for_function("document.querySelector('#alert').innerText.startsWith('Filled') || document.querySelector('#alert').innerText.startsWith('Could not')")
         assert page.input_value('#p_name')=='Demo User', page.inner_text('#alert')
