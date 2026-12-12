@@ -123,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")
 
     def do_POST(self):
-        if (self.path != "/match" or self.headers.get("Host") != "127.0.0.1:8765"
+        if (self.path not in ("/match", "/extract") or self.headers.get("Host") != "127.0.0.1:8765"
                 or self.headers.get("Origin") != "http://127.0.0.1:8765"
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
@@ -132,6 +132,10 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 5000000:
                 raise ValueError("Request too large.")
             payload = json.loads(self.rfile.read(size))
+            if self.path == "/extract":
+                text = extract(payload["name"], payload["file"])
+                self.reply(json.dumps({"text": text}).encode())
+                return
             resume = payload["resume"]
             if payload.get("file"):
                 resume = extract(payload["name"], payload["file"])

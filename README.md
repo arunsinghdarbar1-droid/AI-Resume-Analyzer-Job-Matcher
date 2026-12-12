@@ -1,41 +1,27 @@
-# RoleLens — AI Resume Analyzer & Job Matcher
+# RoleLens — Resume Analyzer & Job Matcher
 
 [![RoleLens tests](https://github.com/arunsinghdarbar1-droid/AI-Resume-Analyzer-Job-Matcher/actions/workflows/rolelens.yml/badge.svg?branch=main)](https://github.com/arunsinghdarbar1-droid/AI-Resume-Analyzer-Job-Matcher/actions/workflows/rolelens.yml)
 
-A local Python app that compares one resume with six illustrative role descriptions and an optional job listing pasted by the user. Built by Arun Singh Panwar.
+A personal job-search workspace by Arun Singh Panwar. Create a local account or try the temporary demo. Import a trusted text PDF (up to 20 pages), DOCX or TXT up to 3 MB. Check the extracted fields, add your preferences, and choose **Save & find matches**. You can filter, bookmark, print and compare roles with a real job description.
 
-## Run
-Use Python 3.10–3.13. On Windows double-click Start.bat. The first setup needs internet for packages. Alternatively, inside a virtual environment run:
+## Start
 
-```sh
-python -m pip install -r requirements.txt
-python -m unittest -v
-python app.py
-```
+- Windows with Python 3.10–3.13: run Start.bat. The first setup downloads packages.
+- Other systems: create a Python virtual environment, run `python -m pip install -r requirements.txt`, then `python app.py` and open http://127.0.0.1:8765.
+- Portable edition: run `npm install --ignore-scripts --no-save --no-package-lock pdfjs-dist@5.6.205`, then `python build_offline.py`. Open RoleLens-Pro.html in a current Chrome browser. Keep the same browser, file name and location for returning sign-ins. The generated file bundles Mozilla PDF.js and its Apache license.
 
-Open http://127.0.0.1:8765 and choose **Try sample** or upload a resume. **Save report** exports a plain-text summary. Stop with Ctrl+C.
+## How it works
 
-## Method
-- Extract text with pypdf or python-docx, including Word tables. TXT uses UTF-8.
-- Normalize aliases and match a curated vocabulary with explicit boundaries so JavaScript does not imply Java.
-- Fit scikit-learn TF-IDF on each document pair with unigrams and bigrams. The dot product of L2-normalized vectors gives cosine similarity.
-- Score = 70% fraction of recognized job skills mentioned + 30% text similarity. Without known job skills only text similarity is used. Weights are heuristic and uncalibrated. Adding a job leaves existing rankings relative to each other unchanged.
+The UI extracts common English headings and field patterns, then ranks 12 illustrative role descriptions using listed-skill overlap (70%) and pairwise TF-IDF cosine similarity (30%). Without recognized role skills only text similarity counts. The browser uses the editable career fields, falling back to raw text when empty. Contact fields are excluded from the structured matching input. The original Python /match API remains available for the six baseline roles. The local /extract endpoint reads PDF text. The portable build parses files in the browser.
 
-## Scope and privacy
-Use trusted local files up to 3 MB. No OCR, encrypted PDFs, job scraping or cloud inference. Reports omit the raw resume. The server processes documents in memory without a database. Keep the server on loopback and never commit real resumes. Keyword mentions can miss synonyms, context, negation, experience level and proficiency. Use this for self-review only. A match score is not an ATS score or a hiring prediction.
+These scores measure wording, not hiring odds. Verify inferred fields, particularly multi-column content. No OCR, recruiter contact, live job feed or employer referrals. LinkedIn and Indeed searches open only when selected and include role, work preference and location if provided.
 
-## Example
-Paste the following fictional resume and target job, then select **Analyze matches**.
+## Privacy
 
-| Input | Text |
-| --- | --- |
-| Resume | Built a Python dashboard using SQL and Excel. |
-| Job | Python, SQL, Excel and Tableau |
+Local accounts encrypt profile data and resume text with AES-GCM and a PBKDF2-derived key. This is a single-device personal app, not a hosted identity provider. No email verification or password reset. Use a unique password and a trusted device. Clearing site data may erase access. The local server and portable version use separate browser storage. Demo data lasts until reload. Use Delete local account to remove the stored record. Avoid printing private information on shared devices. Never commit real resumes or expose the server publicly.
 
-The custom role shows three skills on line 1 and flags Tableau as missing. Line numbers refer to extracted text, which may differ from the layout of a PDF or Word document. The saved report includes evidence line numbers without copying the source lines.
+## Tests
 
-## Verification
-The workflow runs unit tests with coverage and a Chrome smoke test on pushes and pull requests. The browser test uses a synthetic PDF, checks the ranking and skill evidence, downloads the report and checks mobile width. To reproduce it on Linux with Google Chrome installed, install playwright and reportlab alongside the app requirements and run `python browser_test.py` with port 8765 free.
+Run `python -m unittest -v`. Build the portable edition first for browser tests. Install Playwright and reportlab alongside the base dependencies and run `python browser_test.py` with Google Chrome available and port 8765 free. CI tests both versions with synthetic documents.
 
-## License
-[MIT](LICENSE)
+[MIT license](LICENSE)
