@@ -18,6 +18,8 @@ pdf, word = BytesIO(), BytesIO()
 canvas = Canvas(pdf)
 doc = Document()
 for i,line in enumerate(lines):
+    if line=='Projects':
+        canvas.showPage()
     canvas.drawString(50,750-i*20,line)
     doc.add_paragraph(line)
 canvas.save()
@@ -46,6 +48,7 @@ def check(browser, url):
         assert page.input_value('#p_name')=='Demo User', page.inner_text('#alert')
         assert 'B.Tech' in page.input_value('#p_education')
         assert 'SQL' in page.input_value('#p_skills')
+        assert 'sales dashboard' in page.input_value('#p_projects')
         assert page.input_value('#p_city')=='Indore'
         if name.endswith('docx'):
             page.click('#alert button')

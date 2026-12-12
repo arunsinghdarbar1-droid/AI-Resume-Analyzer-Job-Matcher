@@ -233,7 +233,7 @@ async function readPdf(bytes){
   if(doc.numPages>20)throw Error();
   let text='';
   for(let i=1;i<=doc.numPages;i++){
-   const page=await doc.getPage();let y;
+   const page=await doc.getPage(i);let y;
    for(const item of (await page.getTextContent()).items){
     if(!item.transform)continue;
     const row=item.transform[5];if(y!==undefined&&Math.abs(y-row)>3)text+='\n';
@@ -258,7 +258,7 @@ async function loadFile(f){
    if(!response.ok)throw Error();t=(await response.json()).text
   }else throw Error();
   fillProfile(t)
- }catch(e){console.warn('Import error',e.name,e.message);$('alert').textContent='Could not read this file. Use a text PDF (up to 20 pages), DOCX or paste resume text.'}
+ }catch(e){$('alert').textContent='Could not read this file. Use a text PDF (up to 20 pages), DOCX or paste resume text.'}
  finally{importing=false;$('match').disabled=false;$('file').value=''}
 }
 $('file').onchange=()=>loadFile($('file').files[0]);
