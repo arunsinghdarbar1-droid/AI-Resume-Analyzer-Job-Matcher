@@ -1,0 +1,24 @@
+name: RoleLens tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -r requirements.txt playwright reportlab coverage
+          python -m coverage run --source=app -m unittest -v
+          python -m coverage report -m
+          python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          python browser_test.py
