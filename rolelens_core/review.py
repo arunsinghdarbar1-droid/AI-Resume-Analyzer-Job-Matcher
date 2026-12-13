@@ -34,7 +34,17 @@ def requirements(job):
             bucket = preferred
         elif re.search(r'\b(required|must|essential|requirements)\b', part, re.I):
             bucket = required
-        bucket.update(terms(part))
+        # Only combine explicit alternatives with one recognized skill per side.
+        if not re.search(r'\bor\b', part, re.I):
+            bucket.update(frozenset([skill]) for skill in terms(part))
+            continue
+        for clause in re.split(r',|\band\b', part, flags=re.I):
+            sides = re.split(r'\bor\b', clause, flags=re.I)
+            options = [terms(side) for side in sides]
+            if len(options)>1 and all(len(side)==1 for side in options):
+                bucket.add(frozenset().union(*options))
+            else:
+                bucket.update(frozenset([skill]) for side in options for skill in side)
     return required, preferred - required
 
 
@@ -87,10 +97,19 @@ def review(resume, job=None):
                   measurable_outcome=bool(metrics), concise_lines=not long)
     required, optional = requirements(job or '')
     weights = {s:2 for s in required} | {s:1 for s in optional}
-    score = round(100*sum(w for s,w in weights.items() if s in known)/sum(weights.values())) if weights else None
+    earned = sum(w for group,w in weights.items() if group & known)
+    possible = sum(weights.values())
+    score = round(100*earned/possible) if possible else None
+
+    def gaps(groups):
+        return sorted(' or '.join(sorted(g)) for g in groups if not g & known)
+
+    missing = gaps(required)
+    target = set().union(*weights)
+
     advice = []
-    if required-known:
-        advice.append('Check evidence for ' + ', '.join(sorted(required-known)) + '. Add only verified examples.')
+    if missing:
+        advice.append('Check evidence for ' + ', '.join(missing) + '. Add only verified examples.')
     if not checks['work_sample']:
         advice.append('Add a Projects or Experience section with your own contribution.')
     if not metrics:
@@ -99,12 +118,12 @@ def review(resume, job=None):
         advice.append('Split long lines into one outcome per bullet.')
     if not all([checks['email'], checks['phone']]):
         advice.append('Verify intended contact details in your private final copy.')
-    return dict(coverage=score, structure=round(100*sum(checks.values())/len(checks)), checks=checks,
+    return dict(coverage=score, earned=earned, possible=possible, structure=round(100*sum(checks.values())/len(checks)), checks=checks,
                 sections=spans, missing_sections=sorted(HEADINGS.keys()-spans.keys()),
                 evidence=evidence, languages=sorted(known & LANG), soft=sorted(known.intersection(SOFT)),
                 years_approx=len(years) or None, actions=actions, outcomes=metrics, long_lines=long,
                 words=len(resume.split()), repeated=sorted(k for k,v in counts.items() if v>=5),
-                flagged_lines=ignored, matched=sorted(known & weights.keys()),
-                required_gaps=sorted(required-known), preferred_gaps=sorted(optional-known),
+                flagged_lines=ignored, matched=sorted(known & target),
+                required_gaps=missing, preferred_gaps=gaps(optional),
                 alternatives_need_review=bool(re.search(r'\bor\b',job or '',re.I)), advice=advice,
                 method='Required/default 2, preferred 1. Structure = eight equal checks. Null means unknown. Mentions only, verify context.')

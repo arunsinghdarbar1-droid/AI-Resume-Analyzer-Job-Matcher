@@ -43,4 +43,3 @@ def evidence(resume, terms):
         positions.update({term: number for term in hits})
         remaining -= hits
     return positions
-

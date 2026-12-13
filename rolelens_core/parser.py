@@ -8,7 +8,9 @@ LIMIT = 3 * 1024 * 1024
 
 def load(filename, job=False):
     path = Path(filename)
-    if path.is_absolute() or '..' in path.parts or any(p.is_symlink() for p in [path, *path.parents]):
+    if (path.anchor or '..' in path.parts or ':' in str(path)
+            or any(p.is_symlink() for p in [path, *path.parents])
+            or not path.resolve().is_relative_to(Path.cwd().resolve())):
         raise ValueError("Use a relative file without links or parent traversal.")
     if not path.is_file() or (job and path.suffix.lower() != '.txt'):
         raise ValueError("Check file and use TXT for job descriptions.")

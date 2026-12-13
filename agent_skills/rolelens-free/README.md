@@ -1,4 +1,4 @@
-# RoleLens Free v1.0 • release candidate
+# RoleLens Free v1.0.1 • release candidate
 Arun Singh Panwar | Applicant self-review | MIT core
 
 Extract into a dedicated folder. Open a terminal there. Use Python 3.10+ and run the following on Windows.
@@ -13,3 +13,5 @@ On Linux/macOS use python3 and .venv/bin/python. TXT works with Python alone. Th
 Review sections by inclusive extracted line numbers. Coverage uses skill weights 2 required and 1 optional. Structure averages eight Boolean checks. Years count non-overlapping whole year intervals inside experience sections. Partial years, multi-column order, ambiguous wording, OR clauses, unfamiliar skills and claimed outcomes need human review. The parser accepts searchable PDFs through 20 pages, DOCX and UTF-8 TXT, up to 3 MiB and 60,000 characters. Job text is TXT up to 20,000 characters. Use reviewed OCR text for scans. Only process trusted documents in a restricted environment. Limits do not provide sandboxing.
 
 The offline analysis script prints JSON without names, contact values or source passages. It saves nothing automatically. Delete your input copies and any redirected reports yourself. Agent providers may retain data independently. Never send a resume without consent. No external API key required. For help share only version, OS and a fictional reproduction with the creator. No hiring prediction.
+
+Version 1.0.1 groups simple alternatives such as Python or Java into one requirement. Review complex clauses manually. JSON includes earned and possible weights.

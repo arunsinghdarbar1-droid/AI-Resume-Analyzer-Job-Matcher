@@ -15,7 +15,7 @@ def validate(path, edition):
     with ZipFile(path) as z:
         if sorted(z.namelist()) != sorted(expected) or sum(i.file_size for i in z.infolist())>500000 or z.testzip():
             raise ValueError('Unexpected archive contents')
-        start, header, body = z.read('SKILL.md').decode().split('---\n', 2)
+        start, header, body = z.read('SKILL.md').decode().replace('\r\n','\n').split('---\n', 2)
         meta = yaml.safe_load(header)
         if start or not body.strip() or meta['name']!='rolelens-'+edition.lower() or not meta['description'].strip():
             raise ValueError('Check agent metadata')
@@ -26,7 +26,7 @@ def validate(path, edition):
 
 def build(folder, edition, dest):
     dest.mkdir(exist_ok=True,parents=True)
-    path = dest/f'RoleLens-{edition}-v1.0.zip'
+    path = dest/f'RoleLens-{edition}-v1.0.1.zip'
     with ZipFile(path,'w',ZIP_DEFLATED) as z:
         for name in CORE:
             z.write(ROOT/name,name)
