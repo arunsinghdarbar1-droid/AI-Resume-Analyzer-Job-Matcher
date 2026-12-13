@@ -1,5 +1,8 @@
 """Local-only synthetic data. Exercise both the server and portable build."""
 import shutil
+import unittest
+
+from test_ranking import evaluate
 import subprocess
 import sys
 from io import BytesIO
@@ -33,6 +36,13 @@ def check(browser, url):
     page.on("pageerror", lambda e: errors.append(str(e)[:300]))
     page.on("console", lambda m: print("Browser:",m.text[:300]) if m.type in ("error","warning") else None)
     page.goto(url)
+    evaluate(
+        unittest.TestCase(),
+        lambda text: page.evaluate("text => skills(text)", text),
+        lambda text, job: page.evaluate("args => rank(...args)", [text, job]),
+        browser=True,
+    )
+    print("Passed 25 synthetic ranking cases")
     assert page.is_visible("#auth")
     page.click('#toggle')
     page.fill('#person','Example Tester')
