@@ -3,7 +3,7 @@ from services import service
 import base64
 import json
 from rolelens_core.skills import evidence, skills
-from rolelens_core.review import review
+from rolelens_core.review import review, without_contacts
 from rolelens_core.parser import parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -26,15 +26,17 @@ def rank(resume, custom=""):
     jobs = dict(ROLES)
     if custom.strip():
         jobs["Your job description"] = custom.strip()
+    resume = without_contacts(resume)
     known = skills(resume)
     locations = evidence(resume, known)
     rows = []
     # Fit each pair separately so adding a custom role does not change other scores.
     for title, description in jobs.items():
-        needed = skills(description)
+        clean = without_contacts(description)
+        needed = skills(clean)
         try:
             vectors = TfidfVectorizer(ngram_range=(1, 2), stop_words="english",
-                                      sublinear_tf=True).fit_transform([resume, description])
+                                      sublinear_tf=True).fit_transform([resume, clean])
             similarity = float((vectors[0] @ vectors[1].T)[0, 0])
         except ValueError:
             similarity = 0

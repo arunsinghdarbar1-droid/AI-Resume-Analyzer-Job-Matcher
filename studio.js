@@ -19,6 +19,28 @@ $('scan').onchange=async()=>{
  finally{importing=false;$('match').disabled=false}
 };
 let round=0,live=[],liveBoard='';
+const practiceRows=new Map();
+function practiceSummary(){
+ const items=[...practiceRows.values()].sort((a,b)=>a.number-b.number);
+ $('practiceExport').disabled=!items.length;
+ $('practiceSummary').textContent=items.length+' / 4 reviewed · '+items.filter(i=>i.checked).length+' mention verification';
+ return items;
+}
+function clearPractice(){
+ practiceRows.clear();round=0;question();practiceSummary();
+}
+$('practiceClear').onclick=()=>{clearPractice();$('answer').focus()};
+$('practiceExport').onclick=()=>{
+ const items=practiceSummary();
+ if(!items.length)return;
+ const lines=['RoleLens | Interview practice',items.length+' of 4 prompts reviewed',
+  'Wording cues only. Check technical claims against a working example.'];
+ for(const item of items)lines.push('',item.number+'. '+item.topic+' · '+item.words+' words',item.feedback);
+ const link=document.createElement('a');
+ link.download='RoleLens-practice.txt';
+ link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
 const target=()=>roleByTitle($('aim').value);
 function openStudio(){
  matches=rank(source(),$('custom').value);
@@ -30,7 +52,7 @@ function openStudio(){
 }
 function resetPractice(){
  auditVersion++;$("auditResult").replaceChildren();
- round=0;$('paper').hidden=true;$('letter').value='';question();
+ $('paper').hidden=true;$('letter').value='';clearPractice();
 }
 $('aim').onchange=resetPractice;
 function question(){
@@ -43,20 +65,31 @@ function question(){
  $('answer').value='';$('feedback').textContent='';
 }
 $('nextQ').onclick=()=>{round=(round+1)%4;question()};
+$('answer').oninput=()=>{
+ $('feedback').textContent='';
+ if(practiceRows.delete(round))practiceSummary();
+};
 $('review').onclick=()=>{
  const a=$('answer').value.trim(),tips=[];
- if(a.split(/\s+/).length<20)tips.push('Add the situation and your responsibility.');
+ const words=a?a.split(/\s+/).length:0;
+ if(words<3||a.length>5000){$('feedback').textContent='Enter at least three words and up to 5,000 characters.';return}
+ if(words<20)tips.push('Add the situation and your responsibility.');
  if(!/\bI\s+\w+/i.test(a))tips.push('Describe your own action.');
- if(!/\d|result|improved|reduced|learned/i.test(a))tips.push('Explain the outcome with evidence.');
+ if(!/\b(?:result|improved|reduced|learned|passed|increased|saved|resolved)\b/i.test(a))tips.push('Explain the outcome with evidence.');
  const questionTip=[
   'What did you personally change, and how did you measure it?',
   'Which failure case did you test, and what was the expected output?',
   'Which alternative did you reject, and why?',
   'What would you do differently next time?'
  ][round];
- if(!/\b(test\w*|checked|verified|validated|compared)\b/i.test(a))tips.push('Describe how you verified your claim.');
- if(a.split(/\s+/).length>180)tips.push('Try a shorter version with one main decision.');
+ const checked=/\b(?:tested|checked|verified|validated|compared|measured)\b/i.test(a)&&
+  !/\b(?:never|not|haven't|didn't)\s+(?:\w+\s+)?(?:test|check|verif|validat|compar|measur)\w*/i.test(a);
+ if(!checked)tips.push('Describe how you verified your claim.');
+ if(words>180)tips.push('Try a shorter version with one main decision.');
  $('feedback').textContent=(tips.join(' ')||'Structure cues found.')+' Follow-up: '+questionTip+' Verify technical details independently.';
+ practiceRows.set(round,{number:round+1,topic:['Project','Quality checks','Trade-offs','Setback'][round],
+  words,checked,feedback:$('feedback').textContent});
+ practiceSummary();
 };
 function tipsFor(q,r){
  if(/interview/i.test(q))return $('prompt').textContent+' Use situation, task, action and result.';

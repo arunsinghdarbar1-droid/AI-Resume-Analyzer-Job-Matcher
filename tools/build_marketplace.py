@@ -5,7 +5,7 @@ import ast
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.3.3'
+VERSION = '1.3.4'
 INPUT = '''
 import argparse
 import json

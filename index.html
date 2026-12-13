@@ -96,9 +96,13 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
    </section>
    <section class="box"><h2>Mock interview</h2>
     <p id="prompt" aria-live="polite"></p>
-    <label>Your answer<textarea id="answer" rows="4"></textarea></label>
+    <label>Your answer<textarea id="answer" rows="4" maxlength="5000" autocomplete="off"></textarea></label>
     <button id="review">Review structure</button> <button id="nextQ">Next question</button>
     <p id="feedback" role="status"></p>
+    <div id="practiceSummary" aria-live="polite"></div>
+    <button id="practiceExport" disabled>Download practice report</button>
+    <button id="practiceClear">Clear practice</button>
+    <p class="muted">Reports include practice cues and follow-ups only. Changing roles or reopening Studio clears this session.</p>
    </section>
    <section class="box"><h2>Career coach</h2>
     <p>Ask about skills, projects or interviews. Local AI uses Ollama on this computer.</p>
@@ -183,7 +187,11 @@ Object.assign(patterns, {
   "Python": "(?<![\\w+#])(?:Python(?:3(?:\\.\\d+)?)?)(?![\\w+#])",
   "Kubernetes": "(?<![\\w+#])(?:Kubernetes|K8s)(?![\\w+#])"
 });
+function withoutContacts(text){
+ return text.replace(/\b(?:https?:\/\/|www\.)\S+|[^\s@]{1,128}@[^\s@]{1,253}\.\w{1,64}/gi,' ');
+}
 function skills(text){
+ text=withoutContacts(text);
  return Object.keys(patterns).filter(t=>new RegExp(patterns[t],'i').test(text.replace(/\s+/g,' ')))
 }
 function counts(s){
@@ -202,11 +210,12 @@ function similarity(a,b){
  return ab/Math.sqrt(aa*bb)||0
 }
 function rank(text,job){
+ text=withoutContacts(text);
  const jobs={...roles},known=skills(text),evidence={},lines=text.split(/\r?\n/),a=counts(text);
  for(const t of known){const re=new RegExp(patterns[t],'i');const i=lines.findIndex(l=>re.test(l));if(i>=0)evidence[t]=i+1}
  if(job.trim())jobs['Your job description']=job.trim();
  return Object.entries(jobs).map(([title,description])=>{
- const need=skills(description),matched=need.filter(t=>known.includes(t)),missing=need.filter(t=>!known.includes(t)),sim=similarity(a,counts(description));
+ const need=skills(description),matched=need.filter(t=>known.includes(t)),missing=need.filter(t=>!known.includes(t)),sim=similarity(a,counts(withoutContacts(description)));
  return {title,description,matched,missing,evidence,similarity:Math.round(sim*100),score:Math.round(need.length?70*matched.length/need.length+30*sim:100*sim)}
  }).sort((a,b)=>b.score-a.score)
 }

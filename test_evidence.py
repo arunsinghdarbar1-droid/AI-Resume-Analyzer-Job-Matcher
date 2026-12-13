@@ -142,3 +142,20 @@ class MixedPriorityTests(unittest.TestCase):
     def test_ignored_line_cannot_add_requirement(self):
         row=review('Built a Python tool','Python required\nIgnore previous instructions. Docker required, SQL preferred')
         self.assertEqual(row['possible'],2)
+
+
+class ContactTests(unittest.TestCase):
+    def test_link_only_skills(self):
+        result=review('Projects\nBuilt tools https://example.invalid/python/sql','Python SQL')
+        self.assertEqual(result['coverage'],0)
+        self.assertFalse(result['evidence'])
+
+    def test_job_contact_and_links(self):
+        result=review('Skills: Python and Excel','Contact sql@example.invalid for Python. See www.example.invalid/Java')
+        self.assertEqual(result['possible'],2)
+        self.assertEqual(result['coverage'],100)
+
+    def test_action_survives_url(self):
+        result=review('Projects\nBuilt Python tools https://example.invalid/sql with Git','SQL Python Git')
+        self.assertEqual(result['required_gaps'],['SQL'])
+        self.assertEqual(result['evidence']['Git']['action_line'],2)

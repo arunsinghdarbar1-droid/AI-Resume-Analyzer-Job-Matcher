@@ -48,7 +48,7 @@ The comparison uses Python and the browser ranking functions run in Node. The fi
 
 ## Career Studio
 
-Save a profile, then open Studio. Pick a target, generate an editable resume and print to PDF. Practice four interview prompts with rule-based structural feedback, get quick tips, or draft a referral request. Nothing is sent automatically. Drafts are temporary. The portable HTML supports these offline tools.
+Save a profile, then open Studio. Pick a target, generate an editable resume and print to PDF. Practice four interview prompts and download a text summary of cues and follow-ups. The report omits answers and profile fields. Clear practice, change the target or reopen Studio to reset the session. Cues cannot verify technical correctness. Nothing is sent automatically. Drafts are temporary. The portable HTML supports these offline tools.
 
 ### Optional Windows services
 
@@ -69,7 +69,7 @@ For a local evidence review independent of the web server, install PyYAML for th
     python tools/build_skill_packages.py
     python -m unittest -v
 
-Extract dist/RoleLens-Free-v1.3.3.zip. Follow its README and try the synthetic resume and job. The builder copies only approved files and validates metadata and archive membership. The agent uses shared Python document parsing and skill recognition. The existing browser matcher remains independent for offline use. The new /review route returns line references and weighted job coverage separately from the legacy /match ranking. Section checks and wording overlap are for self-review only.
+Extract dist/RoleLens-Free-v1.3.4.zip. Follow its README and try the synthetic resume and job. The builder copies only approved files and validates metadata and archive membership. The agent uses shared Python document parsing and skill recognition. The existing browser matcher remains independent for offline use. The new /review route returns line references and weighted job coverage separately from the legacy /match ranking. Section checks and wording overlap are for self-review only.
 
 Use private, trusted documents locally. The helper needs no model or network. A remote assistant may receive context if you share it. Verify redactions and avoid posting private documents in issues. Commercial extensions are outside this repository.
 

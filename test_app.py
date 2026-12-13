@@ -10,6 +10,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(skills("JavaScript C++ C# sklearn PowerBI"),
                          {"JavaScript", "C++", "C#", "scikit-learn", "Power BI"})
 
+    def test_contact_free_ranking(self):
+        rows=rank('https://example.invalid/python/sql\nBuilt Python tools', 'Python sql@example.invalid')
+        row=next(r for r in rows if r['title']=='Your job description')
+        self.assertEqual(row['evidence'],{'Python':2})
+        self.assertEqual(row['missing'],[])
+
     def test_match(self):
         resume = "Python SQL Excel Power BI statistics"
         self.assertEqual(rank(resume)[0]["title"], "Data Analyst")

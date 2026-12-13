@@ -20,6 +20,10 @@ DATES = re.compile(r'\b((?:19|20)\d\d)\s*(?:[-–—]|to)\s*((?:19|20)\d\d|prese
 SKIP = re.compile(r'ignore (?:all |any )?(?:prior |previous )?instructions|system prompt|override (?:the )?score', re.I)
 
 
+def without_contacts(text):
+    return re.sub(r'(?i)\b(?:https?://|www\.)\S+|'+EMAIL,' ',text)
+
+
 def terms(line):
     return skills(line) | {s for s in SOFT if re.search(r'\b'+s+r'\b', line, re.I)}
 
@@ -28,7 +32,7 @@ def requirements(job):
     required, preferred = set(), set()
     bucket = required
     # Split mixed priorities while preserving lists like "Python, SQL preferred".
-    job='\n'.join(line for line in job.splitlines() if not SKIP.search(line))
+    job='\n'.join(line for line in without_contacts(job).splitlines() if not SKIP.search(line))
     tag=r'(?:required|essential|preferred|optional|a plus|a bonus|not required)'
     sep=r'(?:[ \t]*,[ \t]*(?:and |but )?|[ \t]+(?:but|and)[ \t]+)'
     job=re.sub(r'\b('+tag+r')'+sep,r'\1;',job,flags=re.I)
@@ -148,7 +152,7 @@ def review(resume, job=None):
             spans[section][-1][1] = i
         if section == 'experience':
             dates.append(line)
-        line = re.sub(EMAIL, '', line)
+        line = without_contacts(line)
         if len(line.split())>32:
             long.append(i)
         if re.match(r'^[\s•*-]*(built|led|created|delivered|reduced|increased|designed|implemented|analyzed|developed|automated|tested)\b', line, re.I):
