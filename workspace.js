@@ -1,10 +1,10 @@
 'use strict';
 // All user text is inserted via textContent or value. Keep job descriptions out of URLs.
 const customTitle = 'Your job description';
-const stages = ['Interested', 'Applied', 'Interview', 'Offer', 'Closed'];
+const stages = ['Interested', 'Applied', 'Interview', 'Offer', 'Closed', 'Saved', 'Interview scheduled', 'Interview completed', 'Offer received', 'Rejected', 'Withdrawn'];
 let focusTitle = '', secondTitle = '', selectedEntry = '';
 const roleByTitle = title => matches.find(r => r.title === title);
-const activeEntry = a => !['Closed','Offer'].includes(a.stage);
+const activeEntry = a => !['Closed','Offer','Offer received','Rejected','Withdrawn'].includes(a.stage);
 function localDay() {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
@@ -226,7 +226,7 @@ $('exportLab').onclick=()=>{
 };
 
 // Applications live in the existing encrypted record. No job portal receives an application.
-const entryFields=['company','position','stage','due','listingUrl','listingBody','notes'];
+const entryFields=['company','position','stage','appliedOn','interviewOn','due','listingUrl','listingBody','notes'];
 options($('stage'),stages,stages[0]);
 options($('filterStage'),['All stages',...stages],'All stages');
 $('findEntry').oninput=renderTracker;
@@ -277,6 +277,9 @@ $('entryForm').onsubmit=async e=>{
   }
   row.id=selectedEntry||crypto.randomUUID();
   row.updated=localDay();
+  const prior=applications.find(a=>a.id===row.id);
+  row.history=[...(prior?.history||[])];
+  if(prior?.stage!==row.stage)row.history.push(row.updated+' · '+row.stage);
   $('storeEntry').disabled=true;
   const ok=await commitEntries([row,...applications.filter(a=>a.id!==row.id)]);
   $('storeEntry').disabled=false;
@@ -291,7 +294,7 @@ function renderTracker() {
   stats($('trackStats'),[
     ['Openings',applications.length,'All stages'],
     ['Applied',applications.filter(a=>a.stage==='Applied').length,'Awaiting a response'],
-    ['Interviews',applications.filter(a=>a.stage==='Interview').length,'Currently interviewing'],
+    ['Interviews',applications.filter(a=>a.stage.startsWith('Interview')).length,'Currently interviewing'],
     ['Follow-ups',applications.filter(a=>a.due&&a.due<=today&&activeEntry(a)).length,'Due today or overdue']
   ]);
   const root=$('entries'),q=$('findEntry').value.trim().toLowerCase(),stage=$('filterStage').value;
@@ -313,6 +316,13 @@ function renderTracker() {
       const status=a.due<today?'Overdue':a.due===today?'Due today':'Follow up';
       add(card,'span',status+' · '+a.due,'chip '+(a.due<today?'late':'due'));
     }
+    if(a.appliedOn)add(card,'p','Applied · '+a.appliedOn);
+    if(a.interviewOn)add(card,'p','Interview · '+a.interviewOn);
+    if(a.history?.length){
+      const log=add(card,'details','');
+      add(log,'summary','Stage history');
+      for(const event of a.history)add(log,'p',event);
+    }
     if(a.notes)add(card,'p',a.notes);
     const buttons=add(card,'div','','flex');
     if(a.listingBody)add(buttons,'button','Analyze listing').onclick=()=>{
@@ -332,3 +342,24 @@ function renderTracker() {
     };
   }
 }
+
+$('downloadCSV').onclick=()=>{
+  if(!applications.length)return notice('Save an opening before exporting.');
+  if(!confirm('Export all applications and private notes to an unencrypted CSV?'))return;
+  const cell=value=>{
+    let s=String(value??'');
+    if(/^\s*[=+@-]/.test(s))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  };
+  const keys=[...entryFields,'history'];
+  const rows=applications.map(a=>keys.map(k=>cell(a[k])).join(','));
+  const link=document.createElement('a');
+  link.download='applications.csv';
+  link.href=URL.createObjectURL(new Blob([[keys.join(','),...rows].join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1500);
+};
+$('theme').onclick=()=>{
+  const active=document.body.classList.toggle('night');
+  $('theme').setAttribute('aria-pressed',String(active));
+};

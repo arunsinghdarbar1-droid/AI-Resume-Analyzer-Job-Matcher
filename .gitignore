@@ -229,3 +229,5 @@ __pycache__/
 *.docx
 .env
 RoleLens-report.txt
+node_modules/
+RoleLens-Pro.html

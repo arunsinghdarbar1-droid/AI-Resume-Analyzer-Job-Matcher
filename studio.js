@@ -29,6 +29,7 @@ function openStudio(){
  $('backupCloud').disabled=guest||!cloud||cloud.account!==account;
 }
 function resetPractice(){
+ auditVersion++;$("auditResult").replaceChildren();
  round=0;$('paper').hidden=true;$('letter').value='';question();
 }
 $('aim').onchange=resetPractice;
@@ -183,3 +184,40 @@ async function connectCloud(){
  status.textContent=exists?'Google verified. Enter your vault password.':'Google verified. Create a local vault password.';
 };
 if(serverMode)connectCloud().catch(()=>{$('cloudStatus').textContent='Cloud connection failed. Local sign-in is available.'});
+
+let auditVersion=0;
+$('auditResume').onclick=async()=>{
+  const role=target(),out=$('auditResult'),version=++auditVersion;
+  if(!role)return;
+  out.textContent='Reviewing evidence…';
+  const meter=(label,value)=>{
+    const row=add(out,'div','','between');
+    add(row,'strong',label);
+    add(row,'span',value===null?'Unknown':value+'%');
+    if(value!==null){
+      const bar=add(out,'progress','');
+      bar.max=100;bar.value=value;bar.setAttribute('aria-label',label);
+    }
+  };
+  try{
+    const formatted=[profile.email,profile.phone,...['summary','skills','experience','projects','education','certifications']
+      .filter(key=>profile[key]).map(key=>key+'\n'+profile[key])].filter(Boolean).join('\n');
+    const data=serverMode?await post('/review',{resume:raw.trim()||formatted||source(),job:role.description}):null;
+    if(version!==auditVersion)return;
+    out.replaceChildren();
+    if(data){
+      meter('Weighted skills',data.coverage);
+      meter('Structure checks',data.structure);
+      add(out,'p',(raw.trim()?'Original import':'Combined profile text')+' · Required mentions count twice. Eight equal structure checks. Verify inferred headings.');
+      add(out,'p','Matched · '+(data.matched.map(t=>t+' (line '+data.evidence[t].line+')').join(', ')||'None'));
+      add(out,'p','Required or unmarked gaps · '+(data.required_gaps.join(', ')||'None detected'));
+      add(out,'p','Optional gaps · '+(data.preferred_gaps.join(', ')||'None detected'));
+      if(data.alternatives_need_review)add(out,'p','Check alternatives manually before treating a gap as required.');
+      for(const note of data.advice)add(out,'p',note);
+    }else{
+      const total=role.matched.length+role.missing.length;
+      meter('Portable skill overlap',total?Math.round(100*role.matched.length/total):null);
+      add(out,'p','Unweighted profile check. Review missing terms · '+(role.missing.join(', ')||'None detected'));
+    }
+  }catch{out.textContent='Check resume text (15–60,000 characters) and restart the local server if needed.'}
+};

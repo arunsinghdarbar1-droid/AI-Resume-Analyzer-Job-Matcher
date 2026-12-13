@@ -123,3 +123,14 @@ button.danger { color:#a1353c; background:#fff3f2 }
 #chatLog { max-height:280px; overflow:auto; white-space:pre-wrap }
 #chatLog p:nth-child(even) { padding:12px; background:#eef3ff; border-radius:12px }
 #studioView .line-item { padding:12px 0; border-top:1px solid #d5daea }
+
+#auditResult:not(:empty){margin:16px 0;padding:18px;background:#f1f6ff;border-radius:16px;overflow-wrap:anywhere}
+#auditResult progress{width:100%;height:14px;accent-color:#116d65}
+body.night{color-scheme:dark;background:#0d1625;color:#edf3ff;--muted:#c0cce0}
+.night :is(header,nav,.box,article,.stat,.tracker-entry,details,dialog,input,textarea,select,#auditResult,.empty,.panel,.card,.tile,.upload){
+ background:#18263b!important;color:#edf3ff!important;border-color:#485b75!important
+}
+.night :is(label,summary,h1,h2,h3,strong,.overline,p,small,.ghost){color:#dbe8fc}
+.night :is(button:not(.primary),a.action,.chip){background:#263d61;color:#e9f3ff}
+.night :is(input,textarea)::placeholder{color:#b1bfd2}
+:focus-visible{outline:3px solid #008e83;outline-offset:3px}
