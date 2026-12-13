@@ -29,7 +29,8 @@ doc.save(word)
 def check(browser, url):
     page = browser.new_page()
     page.set_default_timeout(10000)
-    page.on("pageerror", lambda e: print("Page error", e))
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)[:300]))
     page.on("console", lambda m: print("Browser:",m.text[:300]) if m.type in ("error","warning") else None)
     page.goto(url)
     assert page.is_visible("#auth")
@@ -62,6 +63,33 @@ def check(browser, url):
     page.fill('#custom','Python and Docker')
     page.click('#compare')
     assert page.locator('article h2').first.inner_text()=='Your job description'
+    page.locator('article:first-child').get_by_text('Compare roles').click()
+    assert page.input_value('#focusRole') == 'Your job description'
+    assert 'Python' in page.inner_text('#proof')
+    page.click('#swap')
+    assert page.input_value('#otherRole') == 'Your job description'
+    page.click('#swap')
+    page.click('#simulate button')
+    before, after = map(int, page.inner_text('#forecast').replace('%','').split('→'))
+    assert before < after <= 100
+    page.locator('#tasks input').first.check()
+    with page.expect_download() as download:
+        page.click('#exportLab')
+    report = download.value.path().read_text(encoding='utf-8')
+    assert 'Docker' in report and 'demo@example.com' not in report
+    page.click('#startTrack')
+    page.fill('#company','<b>Example</b>')
+    page.fill('#position','Analyst')
+    page.select_option('#stage','Interview')
+    page.fill('#due','2025-01-01')
+    page.fill('#listingUrl','javascript:alert(1)')
+    page.click('#storeEntry')
+    assert not page.locator('.tracker-entry').count()
+    page.fill('#listingUrl','https://example.org/jobs')
+    page.click('#storeEntry')
+    page.wait_for_selector('.tracker-entry .late')
+    assert '<b>Example</b>' in page.inner_text('#entries')
+    assert 'Example</b>' not in page.evaluate('JSON.stringify(localStorage)')
     page.click('#logout')
     page.wait_for_selector('#user')
     page.fill('#user','tester@example.com')
@@ -76,7 +104,45 @@ def check(browser, url):
     assert page.locator('article').count()==1
     page.set_viewport_size({'width':390,'height':800})
     assert page.evaluate('document.body.scrollWidth')<=390
+    page.click('#trackNav')
+    page.wait_for_selector('.tracker-entry')
+    assert page.evaluate('document.body.scrollWidth') <= 390
+    page.select_option('#filterStage','Offer')
+    assert not page.locator('.tracker-entry').count()
+    page.select_option('#filterStage','Interview')
+    page.click('.tracker-entry button:has-text("Analyze listing")')
+    assert page.locator('#tasks input').first.is_checked()
+    assert page.evaluate('document.body.scrollWidth') <= 390
+    page.click('#trackNav')
+    page.click('.tracker-entry button:has-text("Edit")')
+    page.select_option('#stage','Offer')
+    page.click('#storeEntry')
+    page.wait_for_selector('.tracker-entry .late',state='detached')
+    assert page.locator('.tracker-entry').count()==1
+    page.once('dialog', lambda d: d.accept())
+    page.click('.tracker-entry button:has-text("Remove")')
+    page.wait_for_selector('.tracker-entry',state='detached')
+    assert not errors, errors
+    page.click('#profileNav')
+    # Reproduce a record from before tracker and practice fields existed.
+    page.evaluate('''async () => {
+      const iv=random(12);
+      const payload=encoder.encode(JSON.stringify({profile,bookmarks,raw}));
+      const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,payload);
+      localStorage.setItem(account,JSON.stringify({
+        salt:pack(salt),iv:pack(iv),data:pack(new Uint8Array(cipher))
+      }));
+    }''')
+    page.click('#logout')
+    page.fill('#user','tester@example.com')
+    page.fill('#password','test-only-4457')
+    page.click('#submit')
+    page.click('#skip')
+    page.click('#savedNav')
+    assert page.locator('article').count()==1
     page.click('#edit')
+    assert page.input_value('#p_name')=='Demo User'
+    assert not errors, errors
     assert page.evaluate('document.body.scrollWidth')<=390
     page.close()
     print("Passed account, imports, ranking, bookmarks, custom job and mobile checks", url)

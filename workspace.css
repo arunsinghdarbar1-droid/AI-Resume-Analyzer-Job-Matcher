@@ -1,0 +1,117 @@
+/* Layout shared by the portable and localhost editions. */
+:root { color-scheme:light }
+body { --blue:#304cdb; --ink:#10213e; --muted:#54657b; background:#f2f5fb; color:var(--ink); }
+:focus-visible { outline:3px solid #158267; outline-offset:3px }
+nav { max-width:1240px; }
+nav .flex { gap:3px }
+nav button { font-size:14px; padding:10px 13px }
+nav button.active { background:#e7ecff; color:#243eb7 }
+button, .action { font-size:14px }
+button:active { transform:translateY(0) }
+button[aria-pressed=true] { background:#d9f5eb; color:#065640; }
+main { max-width:1240px }
+.box { box-shadow:0 4px 12px #20325a05; }
+.banner { position:relative; overflow:hidden; isolation:isolate; background:radial-gradient(ellipse at 94% 150%,#3568f8,transparent 61%),linear-gradient(125deg,#0e1d42,#203995); }
+.banner:before { content:""; position:absolute; right:-95px; top:-206px; width:450px; height:450px; border-radius:50%; border:1px solid #afefe84a; box-shadow:0 0 0 25px #fff1,0 0 0 56px #fff1,0 0 0 90px #fff1; z-index:-1 }
+.banner h1 { margin:7px 0; overflow-wrap:anywhere; font-size:clamp(26px,3vw,38px) }
+.banner small, .overline { text-transform:uppercase; font-size:11px; font-weight:750; letter-spacing:1.45px }
+.banner .lead { max-width:720px; flex:1 1 400px }
+.banner button { background:white; color:#243eb7 }
+.overline { color:#4561b7; margin-bottom:8px }
+#match { background:#244bd6 }
+#cards, #cards>*, .board>*, .profile>*, .stats-grid>*,.sheet>* { min-width:0 }
+.card, .analysis, .tracker-entry, .banner { overflow-wrap:anywhere }
+.card h2 { flex:1; letter-spacing:-.7px }
+.card .chip { font-weight:600 }
+.card .score { width:66px; height:66px }
+.card .score b { width:54px; height:54px }
+.card .flex { gap:8px }
+#cards article { padding:20px 23px }
+.card .between { flex-wrap:nowrap }
+#bridge { border-bottom:1px solid #dde5f2; padding:0 0 15px; margin-bottom:16px }
+#bridge button { margin-top:10px; width:100% }
+.stats-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:20px }
+.stat { padding:16px 19px; background:#fff; border:1px solid #dfe6f2; border-radius:16px; overflow-wrap:anywhere }
+.stat strong { display:block; font-size:25px; line-height:1.24; letter-spacing:-.7px; margin:4px 0 }
+.stat small { display:block; font-size:12px }
+.stat .overline { margin:0; letter-spacing:.9px; color:#546683 }
+.stats-grid .stat:first-child { background:#e5f8f3; border-color:#bbe6d9; color:#075b49 }
+.work-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:18px; align-items:start }
+.stack { display:grid; gap:16px; min-width:0 }
+.work-grid h2, .sheet h2 { font-size:21px; }
+.work-grid h3 { font-size:16px; letter-spacing:-.3px }
+.work-grid p { font-size:14px }
+.sheet { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px }
+.sheet select { font-size:15px; font-weight:600; color:#273e79; background:#f5f7ff }
+.sheet .meter i { background:linear-gradient(90deg,#4066e7,#21b99e) }
+.sheet>div+div { border-left:1px solid #dce4f3; padding-left:16px }
+.sheet .value { font-size:31px; font-weight:750; letter-spacing:-1.2px; margin:10px 0 0 }
+.sheet h3 { margin-top:14px }
+.sheet .chip { font-size:12px }
+.tip { border:1px solid #c6d5fc; border-radius:12px; padding:14px; background:#f2f6ff; color:#2c4073; font-size:14px; margin:15px 0 0 }
+.line-item { padding:14px 0; border-bottom:1px solid #e2e9f4; line-height:1.5 }
+.line-item:last-child { border:0; padding-bottom:0 }
+.line-item p { margin-bottom:3px }
+.line-item .chip { margin-top:0 }
+.line-item .muted { font-size:13px }
+.line-item blockquote { margin:9px 0 0; border-left:3px solid #85abfc; padding:0 0 0 10px; font-size:14px; color:#405374 }
+#labView details, #trackView details { margin-bottom:0 }
+#labView summary { font-size:14px; line-height:1.4 }
+#labView .gap-skill { margin:4px 4px 4px 0; border:1px solid #d9e2f2; padding:7px 12px }
+#labView .delta { font-size:29px; margin:7px 0; color:#144cb7; font-weight:750 }
+#labView .check { display:flex; align-items:start; gap:10px; font-weight:450 }
+.check input { flex:none; width:18px; height:18px; margin:2px 0; accent-color:#2359dc }
+.check:has(input:checked) { color:#236452; text-decoration:line-through }
+#labView .overline { margin-top:0 }
+#trackView input,#trackView textarea,#trackView select { font-size:15px }
+.tracker-entry { padding:18px; border:1px solid #d8e1f0; border-radius:14px; margin-top:14px }
+.tracker-entry p { margin:6px 0; white-space:pre-line }
+.tracker-entry button { font-size:13px; padding:8px 10px }
+.tracker-entry .late { background:#ffebdf; color:#9f370f }
+.tracker-entry .due { background:#e3edff; color:#15449f }
+.tracker-entry .flex { gap:7px; margin-top:10px }
+#entryForm .flex { margin-top:15px }
+button.danger { color:#a1353c; background:#fff3f2 }
+#trackerForm,#labView,#trackView,#cards { scroll-margin-top:14px }
+#trackView .empty { margin:20px 0; padding:24px; border:1px dashed #b7c7e3; border-radius:16px; text-align:center }
+#trackView .empty p { margin-bottom:0 }
+#trackView .toolbar { margin-top:16px }
+#toast { max-width:94%; width:max-content; text-align:center }
+#jobView .avatar { margin-bottom:12px }
+#jobView .board { grid-template-columns:285px minmax(0,1fr) }
+#jobView aside button { margin-top:10px }
+#profileView #file { max-width:100%; }
+@media(max-width:930px){
+ #jobView .board,.work-grid { grid-template-columns:minmax(0,1fr) }
+ #jobView aside { display:grid; grid-template-columns:1fr 1fr; gap:6px 20px }
+ #jobView aside .line { display:none }
+ #jobView aside>* { min-width:0 }
+ .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+ nav button { padding:9px 8px }
+}
+@media(max-width:660px){
+ nav { justify-content:center!important; gap:8px!important }
+ nav .flex { justify-content:center; gap:3px; width:100% }
+ nav button { font-size:13px; padding:8px }
+ #jobView aside { display:block }
+ .sheet { grid-template-columns:1fr }
+ .sheet>div+div { border-left:0; border-top:1px solid #dce4f3; padding:14px 0 0 }
+ .stat { padding:13px }
+ .stat strong { font-size:20px }
+ .stats-grid { gap:8px }
+ .stat .overline { font-size:10px }
+ #cards article { padding:16px }
+ .card .flex .action,.card .flex button { font-size:13px; padding:9px }
+ .banner p { font-size:14px }
+ .work-grid { gap:12px }
+ .box { border-radius:15px }
+}
+@media print{
+ header,#toast,.toolbar,.card .flex,.gap-skill,.tracker-entry button,#trackerForm { display:none!important }
+ .work-grid,.sheet,.stack,#jobView .board { display:block }
+ .box,.stat { break-inside:avoid }
+ .banner { background:white; color:#182237 }
+ .banner:before { display:none }
+ .banner small,.banner p { color:#243850 }
+ * { animation:none!important }
+}
