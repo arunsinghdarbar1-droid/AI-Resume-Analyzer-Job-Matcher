@@ -58,3 +58,37 @@ class ReportTests(unittest.TestCase):
         html = render(review('Enthusiastic student'))
         self.assertIn('N/A',html)
         self.assertIn('No recognized skills',html)
+
+
+class BoundsTests(unittest.TestCase):
+    def test_stop_on_limit(self):
+        from rolelens_core.parser import bounded_text
+        def parts():
+            yield 'a'*60000
+            yield 'b'
+            self.fail('Parser continued past extraction limit')
+        with self.assertRaises(ValueError):
+            bounded_text(parts())
+
+    def test_word_rejections(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+        from docx import Document
+        from rolelens_core.parser import parse
+        for name,data in [('word/embeddings/x','opaque'),('WORD/DOCUMENT.XML','x'),
+                          ('word/extra.xml',bytes([0])),
+                          ('word/extra.xml','macroEnabled')]:
+            with self.subTest(name=name):
+                stream=BytesIO()
+                doc=Document()
+                doc.add_paragraph('Visible ordinary resume')
+                doc.save(stream)
+                with ZipFile(stream,'a') as z:
+                    z.writestr(name,data)
+                with self.assertRaises(ValueError):
+                    parse('cv.docx',stream.getvalue())
+
+    def test_repeated_lines(self):
+        row=review('Skills\n'+'SQL, Python\n'*1300,'SQL and Python')
+        self.assertEqual(row['coverage'],100)
+        self.assertEqual(row['repeated'],['Python','SQL'])

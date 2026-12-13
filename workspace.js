@@ -288,7 +288,32 @@ $('entryForm').onsubmit=async e=>{
   editEntry({},false);renderTracker();notice(guest?'Saved in this demo session.':'Opening saved.');
   $('trackStats').scrollIntoView({block:'start'});
 };
+function renderPipeline(){
+  const bars=$('pipeBars');
+  bars.replaceChildren();
+  const total=applications.length;
+  $('pipeNote').textContent=total?'Current stages across all saved openings. Choose a stage to filter the list.':'Save your first opening to see a breakdown by stage.';
+  for(const stage of stages){
+    const count=applications.filter(a=>a.stage===stage).length;
+    if(!count)continue;
+    const button=add(bars,'button','','pipeRow');
+    button.type='button';
+    button.setAttribute('aria-pressed',String($('filterStage').value===stage));
+    add(button,'span',stage);
+    const bar=add(button,'span','','pipeTrack');
+    const fill=add(bar,'span','');
+    fill.style.width=(100*count/total)+'%';
+    add(button,'span',count+' / '+total);
+    button.onclick=()=>{
+      $('filterStage').value=$('filterStage').value===stage?'All stages':stage;
+      $('findEntry').value='';
+      renderTracker();
+      $('filterStage').focus();
+    };
+  }
+}
 function renderTracker() {
+  renderPipeline();
   const today=localDay();
   $('storeHint').textContent=guest?'Temporary demo. Your entries disappear on sign-out.':'Encrypted with your profile on this device.';
   stats($('trackStats'),[

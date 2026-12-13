@@ -112,7 +112,12 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
     <p>Fetch public Greenhouse postings. Only the board slug goes to Greenhouse. Scores use your saved profile.</p>
     <label>Board slug<input id="board" value="stripe" maxlength="70"></label>
     <button id="fetchJobs" class="primary">Fetch openings</button>
-    <label>Filter by role or location<input id="jobFilter" type="search"></label>
+    <label>Title, skill or location<input id="jobFilter" type="search" maxlength="80"></label>
+    <div class="board-tools">
+    <label>Role type<select id="jobType"><option value="">All roles</option><option value="intern">Internships</option><option value="junior">Entry level</option></select></label>
+    <label>Last updated<select id="jobAge"><option value="">Any date</option><option value="7">Past 7 days</option><option value="30">Past 30 days</option></select></label>
+    </div>
+    <label><input type="checkbox" id="remoteOnly"> Remote location only</label>
     <p id="jobStatus" role="status"></p><div id="liveRows"></div>
    </section>
    <section class="box"><h2>Referral request</h2>
@@ -134,6 +139,10 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
     <button id="downloadCSV">Export CSV</button><button id="newEntry">+ Add opening</button>
   </div>
   <div id="trackStats" class="stats-grid"></div>
+  <section class="box pipeline" aria-labelledby="pipeTitle">
+   <h2 id="pipeTitle">Application progress</h2><p id="pipeNote"></p>
+   <div id="pipeBars"></div>
+  </section>
   <div class="work-grid">
     <section class="box"><h2>My applications</h2>
       <div class="toolbar"><input id="findEntry" type="search" placeholder="Role or company" aria-label="Search applications"><select id="filterStage" aria-label="Stage filter"></select></div>

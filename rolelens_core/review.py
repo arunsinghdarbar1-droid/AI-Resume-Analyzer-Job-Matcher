@@ -101,6 +101,8 @@ def review(resume, job=None):
     section, spans, evidence, dates = 'other', {}, {}, []
     actions, metrics, long, ignored = [], [], [], []
     counts = Counter()
+    # Keep memoization inside the request to avoid retaining personal data.
+    phrase_hits = {}
     for i, line in enumerate(lines, 1):
         if SKIP.search(line):
             ignored.append(i)
@@ -125,7 +127,12 @@ def review(resume, job=None):
         for phrase in re.split(r'[,;.](?=\s)|\bbut\b', line):
             if re.search(r'\b(no|never|without|not|(?<!machine )(?<!deep )learning|plan to learn)\b', phrase, re.I):
                 continue
-            for skill in sorted(terms(phrase)):
+            if not phrase.strip():
+                continue
+            key = phrase
+            if key not in phrase_hits:
+                phrase_hits[key] = sorted(terms(phrase))
+            for skill in phrase_hits[key]:
                 counts[skill] += 1
                 record = evidence.setdefault(skill, {'line':i, 'section':section})
                 if section in ('experience','projects') and actions and actions[-1]==i:

@@ -18,6 +18,28 @@ def load(filename, job=False):
         return parse(path.name, stream.read(LIMIT+1))
 
 
+def bounded_text(parts):
+    size = 0
+    lines = []
+    for part in parts:
+        size += len(part) + bool(lines)
+        if size > 60000:
+            raise ValueError()
+        lines.append(part)
+    return '\n'.join(lines)
+
+
+def word_lines(document, table_type):
+    for block in document.iter_inner_content():
+        if isinstance(block, table_type):
+            if len(block.columns) > 64 or len(block.rows) > 1500:
+                raise ValueError()
+            for row in block.rows:
+                yield ' | '.join(c.text for c in row.cells)
+        else:
+            yield block.text
+
+
 def parse(name, data):
     if not data or len(data) > LIMIT:
         raise ValueError("Use a nonempty file up to 3 MiB.")
@@ -30,7 +52,7 @@ def parse(name, data):
             pdf = PdfReader(stream, strict=True)
             if pdf.is_encrypted or len(pdf.pages) > 20:
                 raise ValueError()
-            text = '\n'.join(p.extract_text() or '' for p in pdf.pages)
+            text = bounded_text(p.extract_text() or '' for p in pdf.pages)
         elif name.lower().endswith('.docx'):
             from docx import Document
             from docx.table import Table
@@ -38,20 +60,21 @@ def parse(name, data):
                 items = archive.infolist()
                 if len(items) > 256 or sum(i.file_size for i in items) > 20_000_000:
                     raise ValueError()
-                if len(set(archive.namelist())) != len(items):
+                if len({n.casefold() for n in archive.namelist()}) != len(items):
                     raise ValueError()
                 for item in items:
                     n = item.filename
-                    if ('..' in n.split('/') or n.startswith('/') or chr(92) in n or ':' in n
+                    if (item.file_size > 8_000_000 or (item.external_attr >> 16) & 0o170000 == 0o120000
+                            or n.lower().startswith(('word/embeddings/', 'word/activex/'))
+                            or '..' in n.split('/') or n.startswith('/') or chr(92) in n or ':' in n
                             or n.lower().endswith('.bin') or item.flag_bits & 1):
                         raise ValueError()
                     if n.lower().endswith(('.xml', '.rels')):
                         xml = archive.read(item).upper()
-                        if b'<!DOCTYPE' in xml or b'<!ENTITY' in xml:
+                        if (b'\x00' in xml or b'<!DOCTYPE' in xml or b'<!ENTITY' in xml
+                                or b'MACROENABLED' in xml or b'VBAPROJECT' in xml):
                             raise ValueError()
-            blocks = Document(stream).iter_inner_content()
-            text = '\n'.join('\n'.join(' | '.join(c.text for c in r.cells) for r in b.rows)
-                             if isinstance(b, Table) else b.text for b in blocks)
+            text = bounded_text(word_lines(Document(stream), Table))
         else:
             raise ValueError()
     except Exception:

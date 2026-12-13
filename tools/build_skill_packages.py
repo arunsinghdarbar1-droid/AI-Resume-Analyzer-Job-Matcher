@@ -26,7 +26,7 @@ def validate(path, edition):
 
 def build(folder, edition, dest):
     dest.mkdir(exist_ok=True,parents=True)
-    path = dest/f'RoleLens-{edition}-v1.1.0.zip'
+    path = dest/f'RoleLens-{edition}-v1.3.0.zip'
     with ZipFile(path,'w',ZIP_DEFLATED) as z:
         for name in CORE:
             z.write(ROOT/name,name)

@@ -6,7 +6,7 @@ async function post(path,data={}){
  return response.json();
 }
 $('edition').textContent=serverMode?'Use saved details to prepare for an opening.':'Portable edition · Start.bat unlocks live boards, local AI, OCR and configured cloud accounts.';
-for(const id of ['fetchJobs','ai','jobFilter','board'])$(id).disabled=!serverMode;
+for(const id of ['fetchJobs','ai','jobFilter','board','jobAge','jobType','remoteOnly'])$(id).disabled=!serverMode;
 $('scanLabel').hidden=!serverMode;
 $('scan').onchange=async()=>{
  const f=$('scan').files[0];
@@ -48,7 +48,15 @@ $('review').onclick=()=>{
  if(a.split(/\s+/).length<20)tips.push('Add the situation and your responsibility.');
  if(!/\bI\s+\w+/i.test(a))tips.push('Describe your own action.');
  if(!/\d|result|improved|reduced|learned/i.test(a))tips.push('Explain the outcome with evidence.');
- $('feedback').textContent=tips.join(' ')||'Action and outcome cues found. Check accuracy and rehearse aloud.';
+ const questionTip=[
+  'What did you personally change, and how did you measure it?',
+  'Which failure case did you test, and what was the expected output?',
+  'Which alternative did you reject, and why?',
+  'What would you do differently next time?'
+ ][round];
+ if(!/\b(test\w*|checked|verified|validated|compared)\b/i.test(a))tips.push('Describe how you verified your claim.');
+ if(a.split(/\s+/).length>180)tips.push('Try a shorter version with one main decision.');
+ $('feedback').textContent=(tips.join(' ')||'Structure cues found.')+' Follow-up: '+questionTip+' Verify technical details independently.';
 };
 function tipsFor(q,r){
  if(/interview/i.test(q))return $('prompt').textContent+' Use situation, task, action and result.';
@@ -108,20 +116,32 @@ $('fetchJobs').onclick=async()=>{
  }catch{$('jobStatus').textContent='Board unavailable. Check the slug or paste a posting under Jobs.'}
  finally{$('fetchJobs').disabled=false}
 };
-$('jobFilter').oninput=showJobs;
+let filterTimer;
+$('jobFilter').oninput=()=>{clearTimeout(filterTimer);filterTimer=setTimeout(showJobs,200)};
+for(const id of ['jobType','jobAge','remoteOnly'])$(id).onchange=showJobs;
 function showJobs(){
  const q=$('jobFilter').value.trim().toLowerCase(),root=$('liveRows');
  root.replaceChildren();
- const rows=live.filter(j=>(j.title+' '+j.location).toLowerCase().includes(q)).slice(0,50);
+ const type=$('jobType').value,days=Number($('jobAge').value);
+ const today=Date.parse(new Date().toISOString().slice(0,10));
+ const filtered=live.filter(j=>{
+  if(!(j.title+' '+j.location+' '+j.text).toLowerCase().includes(q))return false;
+  if(type==='intern'&&!/\bintern(?:ship)?s?\b/i.test(j.title))return false;
+  if(type==='junior'&&!/\b(?:junior|entry[ -]level|freshers?|new grad(?:uate)?s?)\b/i.test(j.title))return false;
+  if($('remoteOnly').checked&&(!/\b(remote|wfh|work from home)\b/i.test(j.location)||/\b(no|not|non)[ -]remote\b/i.test(j.location)))return false;
+  const age=(today-Date.parse(j.updated))/86400000;
+  return !days||(age>=0&&age<days);
+ });
+ const rows=filtered.slice(0,50);
  const resume=source();
  const results=rows.map(j=>{
   const body=j.title+'\n'+j.text;
   return {j,body,r:rank(resume,body).find(r=>r.title===customTitle)};
  }).sort((a,b)=>b.r.score-a.r.score);
- $('jobStatus').textContent=liveBoard+' · '+live.length+' fetched. Top 10 of first '+rows.length+' filtered postings. Verify location and availability.';
+ $('jobStatus').textContent=liveBoard+' · '+live.length+' unique · '+filtered.length+' fit filters · '+Math.min(10,rows.length)+' shown from first '+rows.length+'. Dates show updates, not posting dates.';
  for(const {j,body,r} of results.slice(0,10)){
   const card=add(root,'div','','line-item');
-  add(card,'strong',j.title+' · '+r.score+'%');add(card,'p',j.location);
+  add(card,'strong',j.title+' · '+r.score+'%');add(card,'p',(j.location||'Location unknown')+' · '+(j.updated?'Updated '+j.updated:'Update date unknown'));
   const link=add(card,'a','View posting ↗');link.href=j.url;link.target='_blank';link.rel='noopener noreferrer';
   add(card,'button','Analyze').onclick=()=>{$('custom').value=body;focusTitle=customTitle;navigate('lab')};
   add(card,'button','Track').onclick=()=>{navigate('track');editEntry({company:liveBoard,position:j.title,listingUrl:j.url,listingBody:body})};

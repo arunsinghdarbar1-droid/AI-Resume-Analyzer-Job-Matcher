@@ -115,10 +115,19 @@ def check(browser, url):
     page.set_viewport_size({'width': 360, 'height': 800})
     assert page.evaluate('document.body.scrollWidth') <= 360
     if url.startswith('http'):
+        today=page.evaluate('new Date().toISOString().slice(0,10)')
         page.route('**/jobs', lambda route: route.fulfill(json=[
-            dict(title='Analyst', location='Remote', url='https://example.org', text='SQL Excel')]))
+            dict(title='Analyst intern', location='Remote', url='https://example.org', text='SQL Excel',updated=today),
+            dict(title='Junior analyst', location='Not remote',url='https://example.org/2',text='SQL')]))
         page.click('#fetchJobs')
         page.wait_for_selector('#liveRows strong')
+        page.select_option('#jobType','junior')
+        assert 'Junior' in page.inner_text('#liveRows')
+        page.check('#remoteOnly')
+        assert page.locator('#liveRows strong').count()==0
+        page.select_option('#jobType','intern')
+        page.select_option('#jobAge','7')
+        assert page.locator('#liveRows strong').count()==1
         page.click('#liveRows button:has-text("Analyze")')
         assert page.input_value('#focusRole') == 'Your job description'
     else:
@@ -158,6 +167,10 @@ def check(browser, url):
     page.fill('#listingUrl','https://example.org/jobs')
     page.click('#storeEntry')
     page.wait_for_selector('.tracker-entry .late')
+    page.locator('.pipeRow').first.press('Enter')
+    assert page.input_value('#filterStage')=='Interview'
+    page.locator('.pipeRow').first.click()
+    assert page.input_value('#filterStage')=='All stages'
     assert '<b>Example</b>' in page.inner_text('#entries')
     assert 'Example</b>' not in page.evaluate('JSON.stringify(localStorage)')
     page.click('#logout')

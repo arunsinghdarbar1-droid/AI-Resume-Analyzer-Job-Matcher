@@ -6,7 +6,37 @@ import re
 import subprocess
 from html import unescape
 from html.parser import HTMLParser
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
+from urllib.parse import urlsplit, parse_qsl, urlencode
+from datetime import datetime, timezone
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise ValueError('Unexpected redirect.')
+
+
+def posting_id(url):
+    try:
+        parts = urlsplit(url)
+        if (parts.scheme != 'https' or not parts.hostname or parts.username is not None
+                or parts.port not in (None, 443) or chr(92) in url or any(c.isspace() for c in url)):
+            return None
+        query = sorted((k, v) for k, v in parse_qsl(parts.query, max_num_fields=80)
+                       if not k.lower().startswith('utm_') and k.lower() not in ('gh_src','gclid'))
+        return (parts.hostname, parts.path.rstrip('/'), urlencode(query))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def update_date(value):
+    try:
+        stamp = datetime.fromisoformat(value.replace('Z','+00:00'))
+        if stamp.tzinfo and stamp <= datetime.now(timezone.utc):
+            return stamp.astimezone(timezone.utc).date().isoformat()
+    except (ValueError, AttributeError, TypeError, OverflowError):
+        pass
+    return None
 
 
 class PlainText(HTMLParser):
@@ -21,7 +51,7 @@ class PlainText(HTMLParser):
 def request_json(url, data=None):
     request = Request(url, data=json.dumps(data).encode() if data else None,
                       headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=45) as response:
+    with build_opener(NoRedirect).open(request, timeout=45) as response:
         return json.loads(response.read(12_000_000))
 
 
@@ -29,14 +59,24 @@ def openings(board):
     if not re.fullmatch("[a-zA-Z0-9_-]{1,70}", board):
         raise ValueError("Enter a board slug such as stripe.")
     data = request_json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true")
-    rows = []
+    rows = {}
     for job in data["jobs"][:500]:
+        if not isinstance(job, dict):
+            continue
+        url = job.get("absolute_url")
+        key = posting_id(url) if isinstance(url,str) else None
+        if not key or not isinstance(job.get('title'),str) or not job['title'].strip():
+            continue
+        location = job.get('location')
+        location = location.get('name') if isinstance(location,dict) else None
         parser = PlainText()
-        parser.feed(unescape(job.get("content") or ""))
-        if str(job["absolute_url"]).startswith("https://"):
-            rows.append(dict(title=job["title"], location=job["location"]["name"],
-                             url=job["absolute_url"], text=" ".join(parser.parts)[:10000]))
-    return rows
+        content = job.get("content")
+        parser.feed(unescape(content[:100000]) if isinstance(content,str) else '')
+        row = dict(title=job["title"][:200], location=location[:180] if isinstance(location,str) else '',
+                   url=url, updated=update_date(job.get('updated_at')), text=" ".join(parser.parts)[:10000])
+        if key not in rows or (row['updated'] or '') > (rows[key]['updated'] or ''):
+            rows[key] = row
+    return list(rows.values())
 
 
 def scan(encoded):
