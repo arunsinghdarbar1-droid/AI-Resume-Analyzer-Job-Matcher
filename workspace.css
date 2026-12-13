@@ -115,3 +115,11 @@ button.danger { color:#a1353c; background:#fff3f2 }
  .banner small,.banner p { color:#243850 }
  * { animation:none!important }
 }
+
+#studioView .stack { display:flex; flex-direction:column; gap:18px; min-width:0 }
+#studioView .box { overflow-wrap:anywhere }
+#studioView button { margin:6px 0; min-height:44px }
+#studioView label { display:block; margin:14px 0 }
+#chatLog { max-height:280px; overflow:auto; white-space:pre-wrap }
+#chatLog p:nth-child(even) { padding:12px; background:#eef3ff; border-radius:12px }
+#studioView .line-item { padding:12px 0; border-top:1px solid #d5daea }

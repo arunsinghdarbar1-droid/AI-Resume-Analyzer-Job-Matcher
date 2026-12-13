@@ -19,18 +19,18 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 <label id="signupName" hidden>Full name<input id="person" autocomplete="name" maxlength="70"></label>
 <label>Email address<input type="email" id="user" required maxlength="150" autocomplete="username" placeholder="name@example.com"></label>
 <label>Password<input type="password" id="password" minlength="8" required autocomplete="current-password" placeholder="At least 8 characters"></label>
-<div class="error" id="autherror" role="alert"></div><button class="primary full" id="submit">Sign in →</button>
+<button type="button" id="google" hidden>Continue with Google</button><small id="cloudStatus" role="status"></small><div class="error" id="autherror" role="alert"></div><button class="primary full" id="submit">Sign in →</button>
 <button type="button" class="full ghost" id="toggle">New here? Create account</button>
 <button type="button" class="full" id="demo">Explore demo as Arun →</button>
 <small>Local accounts only. Use a unique password. Your encrypted profile stays in this browser at this file location. No password recovery or cloud sync.</small>
 </form></div></div>
 <div id="welcome" class="welcome" hidden><div><span class="mark"></span><h1>Welcome to RoleLens,<span class="mint" id="hello"></span></h1><button id="skip">Continue →</button></div></div>
-<div id="workspace" hidden><header><nav class="between"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="labNav" class="ghost">Match lab</button><button id="trackNav" class="ghost">Tracker</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
+<div id="workspace" hidden><header><nav class="between"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="labNav" class="ghost">Match lab</button><button id="trackNav" class="ghost">Tracker</button><button id="studioNav" class="ghost">Studio</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
 <main><div id="profileView" class="appear">
 <div class="banner"><small id="step">01 / PROFILE</small><h1 class="name" id="greet"></h1><p>Start with your resume or enter your details. Check the suggested fields before saving.</p></div>
 <div class="profile"><aside class="box"><h2>Resume import</h2>
 <label class="upload" id="drop">↑ &nbsp; Choose or drop a resume<small>Text PDF, DOCX or TXT · 3 MB</small><input type="file" id="file" accept=".pdf,.txt,.docx"></label>
-<div id="alert" role="status"></div>
+<label id="scanLabel" hidden>Scanned PDF · English OCR (up to 5 pages)<input id="scan" type="file" accept=".pdf"></label><div id="alert" role="status"></div>
 <details id="paste"><summary>Paste or review resume text</summary><textarea id="raw" rows="8" maxlength="60000" aria-label="Resume text"></textarea><button type="button" id="parse">Fill profile</button></details>
 <small>Import suggests details from common English resume formats. Missing or uncertain fields need your review. Scanned images need OCR first.</small>
 <hr class="line"><div class="between"><b>Profile progress</b><b id="progress"></b></div><div class="meter"><i id="fill"></i></div><small id="todo"></small><hr class="line"><p id="privacy"></p><button id="remove" class="ghost">Delete local account</button></aside>
@@ -80,6 +80,51 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
       </section>
     </div>
   </div>
+</div>
+<div id="studioView" hidden class="appear">
+ <div class="banner"><small>CAREER STUDIO</small><h1>Get ready to apply</h1><p id="edition"></p></div>
+ <div class="work-grid">
+  <div class="stack">
+   <section class="box"><h2>Resume builder</h2>
+    <p>Build from saved fields. Review your details before printing or saving a PDF.</p>
+    <label>Target role<select id="aim"></select></label>
+    <button id="compose" class="primary">Build resume</button>
+    <div id="paper" hidden><label>Editable draft<textarea id="draft" rows="12"></textarea></label>
+    <button id="printDraft">Print / Save PDF</button></div>
+   </section>
+   <section class="box"><h2>Mock interview</h2>
+    <p id="prompt" aria-live="polite"></p>
+    <label>Your answer<textarea id="answer" rows="4"></textarea></label>
+    <button id="review">Review structure</button> <button id="nextQ">Next question</button>
+    <p id="feedback" role="status"></p>
+   </section>
+   <section class="box"><h2>Career coach</h2>
+    <p>Ask about skills, projects or interviews. Local AI uses Ollama on this computer.</p>
+    <div id="chatLog" role="log"></div>
+    <label>Question<input id="ask" maxlength="500" placeholder="What should I learn next?"></label>
+    <button id="guide">Quick tips</button> <button id="ai">Ask local AI</button>
+   </section>
+  </div>
+  <div class="stack">
+   <section class="box"><h2>Company openings</h2>
+    <p>Fetch public Greenhouse postings. Only the board slug goes to Greenhouse. Scores use your saved profile.</p>
+    <label>Board slug<input id="board" value="stripe" maxlength="70"></label>
+    <button id="fetchJobs" class="primary">Fetch openings</button>
+    <label>Filter by role or location<input id="jobFilter" type="search"></label>
+    <p id="jobStatus" role="status"></p><div id="liveRows"></div>
+   </section>
+   <section class="box"><h2>Referral request</h2>
+    <label>Company<input id="employer" maxlength="100"></label>
+    <label>Contact name<input id="contact" maxlength="70"></label>
+    <button id="referral">Draft request</button>
+    <label>Review and send yourself<textarea id="letter" rows="6"></textarea></label>
+   </section>
+   <section class="box"><h2>Encrypted cloud backup</h2>
+    <p id="syncInfo">Sign in through Google on the login screen. Backup includes your saved resume and tracker. Restore is available on a new browser.</p>
+    <button id="backupCloud" disabled>Back up now</button>
+   </section>
+  </div>
+ </div>
 </div>
 <div id="trackView" hidden class="appear">
   <div class="banner between">
@@ -371,14 +416,16 @@ function navigate(target){
  $('profileView').hidden=view!=='profile';
  $('jobView').hidden=!['jobs','saved'].includes(view);
  $('labView').hidden=view!=='lab';
+ $('studioView').hidden=view!=='studio';
  $('trackView').hidden=view!=='track';
- for(const id of ['profile','jobs','saved','lab','track']){
+ for(const id of ['profile','jobs','saved','lab','track','studio']){
   const button=$(id+'Nav');
   button.className='ghost'+(view===id?' active':'');
   if(view===id)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
  }
- if(view==='lab'){openLab()}
+ if(view==='studio'){openStudio()}
+ else if(view==='lab'){openLab()}
  else if(view==='track'){renderTracker()}
  else if(view!=='profile'){
   $('search').value='';$('display').textContent=profile.name;
@@ -390,7 +437,7 @@ function navigate(target){
  }
  window.scrollTo(0,0)
 }
-for(const id of ['profile','jobs','saved','lab','track'])$(id+'Nav').onclick=()=>navigate(id);
+for(const id of ['profile','jobs','saved','lab','track','studio'])$(id+'Nav').onclick=()=>navigate(id);
 $('edit').onclick=()=>navigate('profile');
 $('compare').onclick=()=>{navigate('jobs');$('cards').scrollIntoView({block:'start'})};
 $('search').oninput=render;$('sort').onchange=render;
@@ -438,4 +485,4 @@ function render(){
   track.onclick=()=>startEntry(r);
  }
 }
-</script><script src="workspace.js"></script></body></html>
+</script><script src="workspace.js"></script><script src="studio.js"></script></body></html>
