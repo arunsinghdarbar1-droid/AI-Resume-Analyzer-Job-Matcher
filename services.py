@@ -22,18 +22,18 @@ def posting_id(url):
         if (parts.scheme != 'https' or not parts.hostname or parts.username is not None
                 or parts.port not in (None, 443) or chr(92) in url or any(c.isspace() for c in url)):
             return None
-        query = sorted((k, v) for k, v in parse_qsl(parts.query, max_num_fields=80)
+        query = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True, max_num_fields=80)
                        if not k.lower().startswith('utm_') and k.lower() not in ('gh_src','gclid'))
         return (parts.hostname, parts.path.rstrip('/'), urlencode(query))
     except (ValueError, TypeError, AttributeError):
         return None
 
 
-def update_date(value):
+def update_time(value):
     try:
         stamp = datetime.fromisoformat(value.replace('Z','+00:00'))
         if stamp.tzinfo and stamp <= datetime.now(timezone.utc):
-            return stamp.astimezone(timezone.utc).date().isoformat()
+            return stamp.astimezone(timezone.utc)
     except (ValueError, AttributeError, TypeError, OverflowError):
         pass
     return None
@@ -52,14 +52,20 @@ def request_json(url, data=None):
     request = Request(url, data=json.dumps(data).encode() if data else None,
                       headers={"Content-Type": "application/json"})
     with build_opener(NoRedirect).open(request, timeout=45) as response:
-        return json.loads(response.read(12_000_000))
+        raw=response.read(12_000_001)
+        if len(raw)>12_000_000:
+            raise ValueError("Provider response too large.")
+        return json.loads(raw)
 
 
 def openings(board):
     if not re.fullmatch("[a-zA-Z0-9_-]{1,70}", board):
         raise ValueError("Enter a board slug such as stripe.")
     data = request_json(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true")
-    rows = {}
+    if not isinstance(data,dict) or not isinstance(data.get("jobs"),list):
+        raise ValueError("Invalid board response.")
+    rows, timestamps = {}, {}
+    retrieved=datetime.now(timezone.utc).date().isoformat()
     for job in data["jobs"][:500]:
         if not isinstance(job, dict):
             continue
@@ -72,11 +78,17 @@ def openings(board):
         parser = PlainText()
         content = job.get("content")
         parser.feed(unescape(content[:100000]) if isinstance(content,str) else '')
+        stamp=update_time(job.get("updated_at"))
+        departments=job.get('departments')
+        groups=[d['name'].strip()[:100] for d in departments[:12]
+                if isinstance(d,dict) and isinstance(d.get('name'),str) and d['name'].strip()] if isinstance(departments,list) else []
         row = dict(title=job["title"][:200], location=location[:180] if isinstance(location,str) else '',
-                   url=url, updated=update_date(job.get('updated_at')), text=" ".join(parser.parts)[:10000])
-        if key not in rows or (row['updated'] or '') > (rows[key]['updated'] or ''):
-            rows[key] = row
-    return list(rows.values())
+                   url=url, updated=stamp.date().isoformat() if stamp else None,
+                   retrieved=retrieved, departments=list(dict.fromkeys(groups)), text=" ".join(parser.parts)[:10000])
+        if key not in rows or (stamp and (timestamps[key] is None or stamp>timestamps[key])):
+            rows[key], timestamps[key] = row, stamp
+    floor=datetime.min.replace(tzinfo=timezone.utc)
+    return [rows[key] for key in sorted(rows,key=lambda k: timestamps[k] or floor,reverse=True)]
 
 
 def scan(encoded):

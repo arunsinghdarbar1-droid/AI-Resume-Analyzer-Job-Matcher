@@ -110,6 +110,8 @@ $('referral').onclick=()=>{
 };
 $('fetchJobs').onclick=async()=>{
  const board=$('board').value.trim();
+ clearTimeout(filterTimer);
+ liveBoard='';
  $('fetchJobs').disabled=true;$('jobStatus').textContent='Fetching postings…';$('liveRows').replaceChildren();live=[];
  try{
   live=await post('/jobs',{board});liveBoard=board;showJobs();
@@ -122,13 +124,17 @@ for(const id of ['jobType','jobAge','remoteOnly'])$(id).onchange=showJobs;
 function showJobs(){
  const q=$('jobFilter').value.trim().toLowerCase(),root=$('liveRows');
  root.replaceChildren();
+ if(!liveBoard)return;
  const type=$('jobType').value,days=Number($('jobAge').value);
  const today=Date.parse(new Date().toISOString().slice(0,10));
  const filtered=live.filter(j=>{
-  if(!(j.title+' '+j.location+' '+j.text).toLowerCase().includes(q))return false;
+  if(!(j.title+' '+j.location+' '+j.text+' '+(j.departments||[]).join(' ')).toLowerCase().includes(q))return false;
   if(type==='intern'&&!/\bintern(?:ship)?s?\b/i.test(j.title))return false;
   if(type==='junior'&&!/\b(?:junior|entry[ -]level|freshers?|new grad(?:uate)?s?)\b/i.test(j.title))return false;
-  if($('remoteOnly').checked&&(!/\b(remote|wfh|work from home)\b/i.test(j.location)||/\b(no|not|non)[ -]remote\b/i.test(j.location)))return false;
+  if($('remoteOnly').checked){
+   const mode=/\b(?:remote|wfh|work[ -]from[ -]home)\b/i;
+   if(!mode.test(j.location)||/\b(?:no|not|non)(?: fully)?[ -]+(?:remote|wfh|work[ -]from[ -]home)\b|\b(?:remote|wfh|work[ -]from[ -]home)\s+(?:is )?(?:unavailable|not (?:available|allowed|offered|supported|possible))\b|\b(?:hybrid|on[ -]?site)\b/i.test(j.location))return false;
+  }
   const age=(today-Date.parse(j.updated))/86400000;
   return !days||(age>=0&&age<days);
  });
@@ -138,10 +144,12 @@ function showJobs(){
   const body=j.title+'\n'+j.text;
   return {j,body,r:rank(resume,body).find(r=>r.title===customTitle)};
  }).sort((a,b)=>b.r.score-a.r.score);
- $('jobStatus').textContent=liveBoard+' · '+live.length+' unique · '+filtered.length+' fit filters · '+Math.min(10,rows.length)+' shown from first '+rows.length+'. Dates show updates, not posting dates.';
+ $('jobStatus').textContent=liveBoard+' · '+live.length+' unique · '+filtered.length+' fit filters · '+Math.min(10,rows.length)+' shown from '+rows.length+' evaluated. Latest updates first before ranking. Dates indicate updates only.';
  for(const {j,body,r} of results.slice(0,10)){
   const card=add(root,'div','','line-item');
   add(card,'strong',j.title+' · '+r.score+'%');add(card,'p',(j.location||'Location unknown')+' · '+(j.updated?'Updated '+j.updated:'Update date unknown'));
+  if(j.departments?.length)add(card,'p','Department · '+j.departments.join(', '));
+  add(card,'small','Greenhouse · '+liveBoard+(j.retrieved?' · Retrieved '+j.retrieved+' UTC':''));
   const link=add(card,'a','View posting ↗');link.href=j.url;link.target='_blank';link.rel='noopener noreferrer';
   add(card,'button','Analyze').onclick=()=>{$('custom').value=body;focusTitle=customTitle;navigate('lab')};
   add(card,'button','Track').onclick=()=>{navigate('track');editEntry({company:liveBoard,position:j.title,listingUrl:j.url,listingBody:body})};

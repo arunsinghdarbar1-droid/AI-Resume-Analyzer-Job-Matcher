@@ -34,3 +34,38 @@ class Services(unittest.TestCase):
         self.assertEqual([r['title'] for r in rows],['new','distinct'])
         self.assertEqual(rows[0]['updated'],'2020-11-03')
         self.assertIsNone(rows[1]['updated'])
+
+    @patch('services.request_json')
+    def test_same_day_source(self,get):
+        item=dict(absolute_url='https://example.invalid/jobs/1',title='Remote',updated_at='2025-02-02T10:30:00+05:30')
+        get.return_value={'jobs':[item,dict(item,title='Newest',updated_at='2025-02-02T06:30:00Z',
+                                         departments=[{},None,{'name':' QA '},{'name':'QA'}]),
+                                  dict(item,title='Oldest',updated_at='2025-02-02T00:00:00Z')]}
+        row,=openings('example')
+        self.assertEqual((row['title'],row['departments']),('Newest',['QA']))
+        self.assertRegex(row['retrieved'],r'^\d{4}-\d{2}-\d{2}$')
+
+    @patch('services.request_json')
+    def test_dates_and_missing_metadata(self,get):
+        def item(n,date):
+            return dict(absolute_url=f'https://example.invalid/jobs/{n}',title=str(n),updated_at=date)
+        get.return_value={'jobs':[item(1,'2999-01-01T00:00:00Z'),item(2,'2024-02-01T00:00:00Z'),
+                                  item(3,'2025-02-02T12:01:00Z'),item(4,'2025-01-01')]}
+        rows=openings('example')
+        self.assertEqual([r['title'] for r in rows],['3','2','1','4'])
+        self.assertTrue(all(r['updated'] is None for r in rows[-2:]))
+
+    @patch('services.request_json')
+    def test_invalid_provider_shape(self,get):
+        for value in (None,{},dict(jobs='unexpected')):
+            get.return_value=value
+            with self.assertRaises(ValueError):
+                openings('example')
+
+    @patch('services.build_opener')
+    def test_oversize_response(self,opener):
+        stream=opener.return_value.open.return_value.__enter__.return_value
+        stream.read.return_value=b'{}'+b' '*11_999_999
+        with self.assertRaises(ValueError):
+            openings('example')
+        stream.read.assert_called_once_with(12_000_001)

@@ -27,6 +27,12 @@ def terms(line):
 def requirements(job):
     required, preferred = set(), set()
     bucket = required
+    # Split mixed priorities while preserving lists like "Python, SQL preferred".
+    job='\n'.join(line for line in job.splitlines() if not SKIP.search(line))
+    tag=r'(?:required|essential|preferred|optional|a plus|a bonus|not required)'
+    sep=r'(?:[ \t]*,[ \t]*(?:and |but )?|[ \t]+(?:but|and)[ \t]+)'
+    job=re.sub(r'\b('+tag+r')'+sep,r'\1;',job,flags=re.I)
+    job=re.sub(r'(\b(?:required|preferred|optional|must have)\s*:[^;\n.]{1,512}?),\s*(?=[^,;\n.]{1,80}\b'+tag+r'\b)',r'\1;',job,flags=re.I)
     for part in re.split(r'[;\n]|(?<=\.)\s+|(?i:(?<!not )(?=\b(?:preferred|required|optional|nice to have|must have)\s*:))', job):
         if SKIP.search(part) or re.search(r'\b(not required|no need for)\b', part, re.I):
             continue

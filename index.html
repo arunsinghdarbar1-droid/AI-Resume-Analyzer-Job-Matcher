@@ -109,15 +109,15 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
   </div>
   <div class="stack">
    <section class="box"><h2>Company openings</h2>
-    <p>Fetch public Greenhouse postings. Only the board slug goes to Greenhouse. Scores use your saved profile.</p>
+    <p>Fetch public Greenhouse postings. The lookup sends the board slug and connection metadata to Greenhouse. Your profile stays local. Up to 500 postings are checked and the first 50 filtered results are ranked.</p>
     <label>Board slug<input id="board" value="stripe" maxlength="70"></label>
     <button id="fetchJobs" class="primary">Fetch openings</button>
-    <label>Title, skill or location<input id="jobFilter" type="search" maxlength="80"></label>
+    <label>Title, skill, department or location<input id="jobFilter" type="search" maxlength="80"></label>
     <div class="board-tools">
     <label>Role type<select id="jobType"><option value="">All roles</option><option value="intern">Internships</option><option value="junior">Entry level</option></select></label>
     <label>Last updated<select id="jobAge"><option value="">Any date</option><option value="7">Past 7 days</option><option value="30">Past 30 days</option></select></label>
     </div>
-    <label><input type="checkbox" id="remoteOnly"> Remote location only</label>
+    <label><input type="checkbox" id="remoteOnly"> Remote only (excludes hybrid and on-site labels)</label>
     <p id="jobStatus" role="status"></p><div id="liveRows"></div>
    </section>
    <section class="box"><h2>Referral request</h2>

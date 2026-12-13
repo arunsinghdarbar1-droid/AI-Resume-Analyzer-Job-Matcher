@@ -159,10 +159,19 @@ def check(browser, url):
     if url.startswith('http'):
         today=page.evaluate('new Date().toISOString().slice(0,10)')
         page.route('**/jobs', lambda route: route.fulfill(json=[
-            dict(title='Analyst intern', location='Remote', url='https://example.org', text='SQL Excel',updated=today),
+            dict(title='Analyst intern', location='Remote', url='https://example.org', text='SQL Excel',updated=today,
+                 retrieved=today,departments=['Operations']),
+            dict(title='Junior developer',location='Remote not available',url='https://example.org/3',text='SQL'),
+            dict(title='Junior engineer',location='Hybrid / Remote',url='https://example.org/4',text='SQL'),
+            dict(title='Junior tester',location='No WFH',url='https://example.org/5',text='SQL'),
             dict(title='Junior analyst', location='Not remote',url='https://example.org/2',text='SQL')]))
         page.click('#fetchJobs')
         page.wait_for_selector('#liveRows strong')
+        page.fill('#jobFilter','operations')
+        page.wait_for_function("document.querySelectorAll('#liveRows strong').length===1")
+        assert 'Retrieved '+today+' UTC' in page.inner_text('#liveRows')
+        assert 'Department · Operations' in page.inner_text('#liveRows')
+        page.fill('#jobFilter','')
         page.select_option('#jobType','junior')
         assert 'Junior' in page.inner_text('#liveRows')
         page.check('#remoteOnly')
