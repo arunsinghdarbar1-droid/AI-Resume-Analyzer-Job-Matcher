@@ -33,3 +33,15 @@ Local accounts encrypt profile data and resume text with AES-GCM and a PBKDF2-de
 Run `python -m unittest -v`. Build the portable edition first for browser tests. Install Playwright and reportlab alongside the base dependencies and run `python browser_test.py` with Google Chrome available and port 8765 free. CI tests both versions with synthetic documents.
 
 [MIT license](LICENSE)
+
+## Ranking regression checks
+
+Run `python -m unittest test_ranking -v` for the API. The Chrome suite above runs the same fixtures against both app builds, plus six browser-only roles. All examples are synthetic. Each role must lead outright. Skill and custom cases require exact sets, stable sample rankings after inserting a posting, and similarity-only scoring for an unknown vocabulary.
+
+| Cases passing | Baseline b92b271 | Updated |
+| --- | ---: | ---: |
+| First choice, API / browser | 6/6 and 12/12 | 6/6 and 12/12 |
+| Skill sets | 4/8 | 8/8 |
+| Custom postings | 1/4 | 4/4 |
+
+The comparison uses Python and the browser ranking functions run in Node. The fixes cover Python3, ReactJS and K8s aliases, dotted framework names and specific phrases like “go-live” and “the rest of”. Unseen phrases can still be ambiguous. These targeted tests measure regression coverage only. They cannot predict real hiring outcomes.

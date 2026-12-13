@@ -29,13 +29,23 @@ ALIASES = {"scikit-learn": ["sklearn", "scikit learn"], "Power BI": ["powerbi"],
            "PostgreSQL": ["postgres"], "Node.js": ["nodejs"], "React": ["react.js"],
            "JavaScript": ["JS"], "Go": ["golang"]}
 
+# Keep these expressions in sync with the browser matcher.
+CONTEXT = {
+    "Go": "golang|Go(?!-live\\b|\\s+(?:live|to|through|ahead|back|into|beyond)\\b)",
+    "REST": "REST(?!\\s+of\\b)",
+    "React": "React(?:\\.?js)?(?!\\s+to\\b)",
+    "JavaScript": "JavaScript|(?<!\\.)JS",
+    "Python": "Python(?:3(?:\\.\\d+)?)?",
+    "Kubernetes": "Kubernetes|K8s"
+}
+
 
 def skills(text):
     found = set()
     text = " ".join(text.split())
     for term in TERMS:
         names = [term] + ALIASES.get(term, [])
-        pattern = "|".join(map(re.escape, names))
+        pattern = CONTEXT.get(term) or "|".join(map(re.escape, names))
         if re.search(r"(?<![\w+#])(?:" + pattern + r")(?![\w+#])", text, re.I):
             found.add(term)
     return found
