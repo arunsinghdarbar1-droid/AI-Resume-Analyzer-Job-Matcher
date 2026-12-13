@@ -36,3 +36,14 @@ class TemporaryScripts(TestCase):
             files['scripts/extra.py']='from rolelens_core import review'
             with self.assertRaises(ValueError):
                 package(files,Path(temp)/'bad.zip','rolelens-free')
+
+    def test_oversize_json_is_not_silently_truncated(self):
+        with TemporaryDirectory() as folder:
+            path=Path(folder)/'single.py'
+            path.write_text(free_files()['scripts/print_review.py'],encoding='utf-8')
+            from rolelens_core.review import review
+            data=json.dumps(review('Student with Python and SQL')).encode()+b' '*500001
+            result=subprocess.run([sys.executable,'-I',str(path)],input=data,capture_output=True,cwd=folder)
+            self.assertNotEqual(result.returncode,0)
+            self.assertFalse(result.stdout)
+            self.assertNotIn(b'Traceback',result.stderr)

@@ -27,7 +27,7 @@ def terms(line):
 def requirements(job):
     required, preferred = set(), set()
     bucket = required
-    for part in re.split(r'[;\n]|(?i:(?<!not )(?=\b(?:preferred|required|optional|nice to have|must have)\s*:))', job):
+    for part in re.split(r'[;\n]|(?<=\.)\s+|(?i:(?<!not )(?=\b(?:preferred|required|optional|nice to have|must have)\s*:))', job):
         if SKIP.search(part) or re.search(r'\b(not required|no need for)\b', part, re.I):
             continue
         if re.search(r'\b(preferred|optional|nice to have|bonus|a plus)\b', part, re.I):
@@ -90,6 +90,31 @@ def duration(lines, today=None):
     return (len(years), None, 'year_estimate') if years else (None,None,'unknown')
 
 
+INTENT = re.compile(
+    r'\b(?:no|never|without|not|(?<!machine )(?<!deep )learning|'
+    r'plan(?:ning)? to learn|want to learn|hoping to learn|interested in)\b', re.I)
+POSITIVE = re.compile(r'^\s*(?:i\s+)?(?:built|used|implemented|developed|tested|worked with|proficient in)\b',re.I)
+
+
+def evidence_fragments(line):
+    """Carry an intent or negation across a comma list until a fresh claim."""
+    for clause in re.split(r'[;]|[.](?=\s)|\b(?:but|however)\b', line, flags=re.I):
+        uncertain = False
+        for item in clause.split(','):
+            if POSITIVE.search(item):
+                uncertain = False
+            signal = INTENT.search(item)
+            if signal:
+                # Preserve the confirmed part of "used SQL without Docker".
+                if not uncertain and signal.group().lower() in ('without','not'):
+                    prefix = item[:signal.start()].strip()
+                    if prefix and not re.search(r'\b(?:is|was|have|has|did|do|am|are)\s*$', prefix, re.I):
+                        yield prefix
+                uncertain = True
+            if not uncertain and item.strip():
+                yield item.strip()
+
+
 def review(resume, job=None):
     if not isinstance(resume, str) or not 15 <= len(resume.strip()) <= 60000 or len(resume)>60000:
         raise ValueError('Use 15–60,000 resume characters.')
@@ -124,11 +149,7 @@ def review(resume, job=None):
             actions.append(i)
             if re.search(r'\d+(?:\.\d+)?(?:%|x\b| (?:users|hours|records|tests|requests)\b)', line, re.I):
                 metrics.append(i)
-        for phrase in re.split(r'[,;.](?=\s)|\bbut\b', line):
-            if re.search(r'\b(no|never|without|not|(?<!machine )(?<!deep )learning|plan to learn)\b', phrase, re.I):
-                continue
-            if not phrase.strip():
-                continue
+        for phrase in evidence_fragments(line):
             key = phrase
             if key not in phrase_hits:
                 phrase_hits[key] = sorted(terms(phrase))

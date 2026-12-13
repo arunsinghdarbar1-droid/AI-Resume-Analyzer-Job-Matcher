@@ -92,3 +92,28 @@ class BoundsTests(unittest.TestCase):
         row=review('Skills\n'+'SQL, Python\n'*1300,'SQL and Python')
         self.assertEqual(row['coverage'],100)
         self.assertEqual(row['repeated'],['Python','SQL'])
+
+
+class IntentTests(unittest.TestCase):
+    def test_list_scope(self):
+        row=review('Learning Python, SQL, and Docker. Built charts in Excel.', 'Python SQL Docker Excel')
+        self.assertEqual(row['matched'],['Excel'])
+        self.assertEqual(row['coverage'],25)
+
+    def test_negation_and_positive(self):
+        row=review('No experience in Java, C++, but used SQL without Docker.')
+        self.assertEqual(set(row['evidence']),{'SQL'})
+
+    def test_claim_after_comma(self):
+        row=review('Interested in Python, SQL, built a Java API')
+        self.assertEqual(set(row['evidence']),{'Java'})
+
+    def test_waiver_only_affects_one_sentence(self):
+        row=review('Used Python on a small project.', 'Python required. SQL not required. Docker preferred.')
+        self.assertEqual(row['earned'],2)
+        self.assertEqual(row['possible'],3)
+        self.assertEqual(row['preferred_gaps'],['Docker'])
+
+    def test_learning_fields(self):
+        row=review('Machine learning, deep learning, Python')
+        self.assertEqual(set(row['evidence']),{'machine learning','deep learning','Python'})

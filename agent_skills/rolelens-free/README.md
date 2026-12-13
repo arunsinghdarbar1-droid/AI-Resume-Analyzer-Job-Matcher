@@ -1,4 +1,4 @@
-# RoleLens Free v1.3.0 • release candidate
+# RoleLens Free v1.3.1 • release candidate
 Arun Singh Panwar | Applicant self-review | MIT core
 
 Extract into a dedicated folder. Open a terminal there. Use Python 3.10+ and run the following on Windows.

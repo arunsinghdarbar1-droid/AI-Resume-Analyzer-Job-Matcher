@@ -5,7 +5,7 @@ import ast
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.3.0'
+VERSION = '1.3.1'
 INPUT = '''
 import argparse
 import json
@@ -27,7 +27,10 @@ import sys
 
 if __name__ == '__main__':
     try:
-        data=json.loads(sys.stdin.buffer.read(500001))
+        raw=sys.stdin.buffer.read(500001)
+        if len(raw)>500000:
+            raise ValueError()
+        data=json.loads(raw)
         # Only accept the aggregate types produced by the analyzer.
         for k in ('structure','coverage'):
             if data[k] is not None and (type(data[k]) is not int or not 0<=data[k]<=100):
