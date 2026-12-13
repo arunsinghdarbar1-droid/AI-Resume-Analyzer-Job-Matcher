@@ -8,7 +8,7 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 @media(max-width:850px){.auth,.profile,.board{grid-template-columns:1fr}.scene{padding:20px 24px}.scene h1{font-size:35px;margin:24px 0 6px}.scene p,.art{display:none}.login{padding:30px 22px;align-items:start}.auth{grid-template-rows:auto 1fr}nav button{padding:8px 10px}.box,.banner{padding:17px}.profile,.board{gap:14px}main{padding:18px 0}.fields{grid-template-columns:1fr}.toolbar select{width:125px}.toolbar input,.toolbar select{padding:10px}.card h2{font-size:20px}.card .between{gap:5px}.card h2{max-width:68%}nav .flex{gap:3px}.brand{font-size:21px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{nav,button,.toolbar,a.action,#toast{display:none!important}.card{break-inside:avoid}.board{display:block}.banner{background:white;color:#123}.banner p,.banner small{color:#123}*{animation:none!important}}
-</style></head>
+</style><link rel="stylesheet" href="workspace.css"></head>
 <body>
 <div id="auth" class="auth">
 <div class="scene"><div class="brand"><span class="mark"></span>RoleLens</div>
@@ -25,7 +25,7 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 <small>Local accounts only. Use a unique password. Your encrypted profile stays in this browser at this file location. No password recovery or cloud sync.</small>
 </form></div></div>
 <div id="welcome" class="welcome" hidden><div><span class="mark"></span><h1>Welcome to RoleLens,<span class="mint" id="hello"></span></h1><button id="skip">Continue →</button></div></div>
-<div id="workspace" hidden><header><nav class="between"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
+<div id="workspace" hidden><header><nav class="between"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="labNav" class="ghost">Match lab</button><button id="trackNav" class="ghost">Tracker</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
 <main><div id="profileView" class="appear">
 <div class="banner"><small id="step">01 / PROFILE</small><h1 class="name" id="greet"></h1><p>Start with your resume or enter your details. Check the suggested fields before saving.</p></div>
 <div class="profile"><aside class="box"><h2>Resume import</h2>
@@ -37,8 +37,79 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 <form id="profileForm" class="box"><h2>About you</h2><div class="fields" id="fields"></div><hr class="line"><div class="between"><small>Only your name and some skills or resume text are needed.</small><button class="primary" id="match">Save &amp; find matches →</button></div><div id="formError" class="error" role="alert"></div></form></div></div>
 <div hidden id="jobView" class="appear">
 <div class="banner between"><div><small>ROLE RECOMMENDATIONS</small><h1 id="jobHeading"></h1><p>Sample career paths based on your skills. Use the search links to check actual openings.</p></div><button onclick="window.print()">Print / PDF</button></div>
-<div class="board"><aside class="box"><div class="avatar" id="avatar"></div><h2 class="name" id="display"></h2><p id="bio"></p><div id="tags"></div><button id="edit">Edit profile</button><hr class="line"><h3>Compare a real listing</h3><label>Job description<textarea rows="5" id="custom" maxlength="20000" placeholder="Paste a job posting here"></textarea></label><button id="compare">Compare →</button><details><summary>How scoring works</summary><p>70% of the score comes from listed skill coverage and 30% from TF-IDF text similarity. Without recognized skills only text similarity counts. This measures wording, not hiring odds. Preferences guide search links. No employer referrals are sent.</p></details></aside>
-<div><div class="toolbar"><input id="search" type="search" placeholder="Filter by role or skill" aria-label="Search roles"><select id="sort" aria-label="Sort roles"><option value="score">Best match</option><option value="gaps">Fewest gaps</option><option value="name">Role A–Z</option></select></div><p id="count"></p><div id="cards"></div></div></div></div></main>
+<div class="stats-grid" id="stats"></div><div class="board"><aside class="box"><div><div class="avatar" id="avatar"></div><h2 class="name" id="display"></h2><p id="bio"></p><div id="tags"></div><button id="edit">Edit profile</button></div><hr class="line"><div><h3>Compare a real listing</h3><label>Job description<textarea rows="5" id="custom" maxlength="20000" placeholder="Paste a job posting here"></textarea></label><button id="compare">Compare →</button><details><summary>How scoring works</summary><p>70% of the score comes from listed skill coverage and 30% from TF-IDF text similarity. Without recognized skills only text similarity counts. This measures wording, not hiring odds. Preferences guide search links. No employer referrals are sent.</p></details></div></aside>
+<div><div class="toolbar"><input id="search" type="search" placeholder="Filter by role or skill" aria-label="Search roles"><select id="sort" aria-label="Sort roles"><option value="score">Best match</option><option value="gaps">Fewest gaps</option><option value="name">Role A–Z</option></select></div><p id="count"></p><div id="cards"></div></div></div></div><div id="labView" class="analysis appear" hidden>
+  <div class="banner between">
+    <div class="lead"><small>Match lab</small><h1>Choose your next role</h1>
+      <p>Compare roles, inspect the evidence and test a learning plan without editing your profile.</p></div>
+    <button id="exportLab">Download review ↓</button>
+  </div>
+  <div class="work-grid">
+    <div class="stack">
+      <section class="box">
+        <div class="between"><h2>Side-by-side comparison</h2><button class="ghost" id="swap">⇄ Swap</button></div>
+        <p>Choose your focus on the left. The review below follows that selection.</p>
+        <div class="sheet">
+          <div><label>Focus role<select id="focusRole"></select></label><div id="focusData"></div></div>
+          <div><label>Compare with<select id="otherRole"></select></label><div id="otherData"></div></div>
+        </div>
+        <div class="tip" id="versus" aria-live="polite"></div>
+        <details><summary>How are these scores calculated?</summary>
+          <p>70% listed skill coverage + 30% TF-IDF cosine similarity. Without recognized skills the score uses text alone. These are estimates of wording overlap. They do not establish proficiency or predict a hiring decision.</p>
+        </details>
+      </section>
+      <section class="box"><div class="overline">Resume review</div><h2>Where your skills show up</h2>
+        <p>Check the text from your saved profile. A skill listed by name is different from one used in a project.</p>
+        <div id="proof"></div>
+      </section>
+      <section class="box"><h2>Strengthen your project bullets</h2><div id="coach"></div><button id="backEdit">Edit my profile →</button></section>
+    </div>
+    <div class="stack">
+      <section class="box"><div class="overline">Skill simulator</div><h2>What if you learn a skill?</h2>
+        <p>Select gaps to model skill coverage. The original text similarity stays fixed.</p>
+        <div id="simulate"></div><div class="delta" id="forecast" aria-live="polite"></div>
+        <div class="meter"><i id="predicted"></i></div>
+        <small>This preview does not add skills to your resume.</small>
+      </section>
+      <section class="box"><div class="overline">Across 12 sample roles</div><h2>Skills worth exploring</h2>
+        <p>Ranked by how often a missing skill appears in this sample set.</p><div id="commonGaps"></div>
+      </section>
+      <section class="box"><div class="overline">Practice plan</div><h2 id="planTitle"></h2>
+        <div id="tasks"></div><p id="planProgress" aria-live="polite"></p>
+        <button class="primary" id="startTrack">Track a real opening →</button>
+      </section>
+    </div>
+  </div>
+</div>
+<div id="trackView" hidden class="appear">
+  <div class="banner between">
+    <div class="lead"><small>Application tracker</small><h1>Follow up on time</h1><p>Keep your own list of real openings, next steps and deadlines. Nothing is submitted automatically.</p></div>
+    <button id="newEntry">+ Add opening</button>
+  </div>
+  <div id="trackStats" class="stats-grid"></div>
+  <div class="work-grid">
+    <section class="box"><h2>My applications</h2>
+      <div class="toolbar"><input id="findEntry" type="search" placeholder="Role or company" aria-label="Search applications"><select id="filterStage" aria-label="Stage filter"></select></div>
+      <div id="entries"></div>
+    </section>
+    <section id="trackerForm" class="box">
+      <h2 id="formTitle">New opening</h2>
+      <p id="storeHint"></p>
+      <form id="entryForm">
+        <label>Company<input id="company" maxlength="90" required placeholder="Company name"></label>
+        <label>Job title<input id="position" maxlength="130" required placeholder="Data analyst intern"></label>
+        <label>Application stage<select id="stage"></select></label>
+        <label>Follow-up date<input id="due" type="date" max="9999-12-31"></label>
+        <label>Job URL (optional)<input id="listingUrl" type="url" maxlength="1500" placeholder="https://…"></label>
+        <label>Job description (optional)<textarea id="listingBody" rows="4" maxlength="12000" placeholder="Paste the posting for a match review"></textarea></label>
+        <label>Private notes<textarea id="notes" rows="3" maxlength="1500" placeholder="Next step or questions to ask"></textarea></label>
+        <div class="flex"><button class="primary" id="storeEntry">Save opening</button><button type="button" class="ghost" id="cancelEntry">Clear</button></div>
+        <div role="alert" class="error" id="entryError"></div>
+      </form>
+    </section>
+  </div>
+</div>
+</main>
 <footer>RoleLens · Arun Singh Panwar · Local career workspace</footer></div><div id="toast" role="status" hidden></div>
 <script>
 'use strict';
@@ -91,11 +162,11 @@ const encoder=new TextEncoder(),decode=a=>new TextDecoder().decode(a);
 function pack(a){let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
 const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const random=n=>crypto.getRandomValues(new Uint8Array(n));
-let account='',key=null,salt,profile={},signup=false,guest=false,raw='',bookmarks=[],timer,previous,queue=Promise.resolve(),view='profile',matches=[],importing=false;
+let account='',key=null,salt,profile={},signup=false,guest=false,raw='',bookmarks=[],applications=[],completed={},timer,previous,queue=Promise.resolve(),view='profile',matches=[],importing=false;
 function notice(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(previous);previous=setTimeout(()=>$('toast').hidden=true,3200)}
 function save(){
  if(guest)return Promise.resolve();
- const data=encoder.encode(JSON.stringify({profile,bookmarks,raw})),iv=random(12),k=key,id=account,s=pack(salt);
+ const data=encoder.encode(JSON.stringify({profile,bookmarks,raw,applications,completed})),iv=random(12),k=key,id=account,s=pack(salt);
  queue=queue.catch(()=>{}).then(async()=>{
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,data);
   localStorage.setItem(id,JSON.stringify({salt:s,iv:pack(iv),data:pack(new Uint8Array(cipher))}))
@@ -124,13 +195,13 @@ $('login').onsubmit=async e=>{
   key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   if(entry){
    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(entry.iv)},key,unpack(entry.data));
-   ({profile,bookmarks,raw}=JSON.parse(decode(bytes)))
-  }else{profile={name,email};raw='';bookmarks=[];await save()}
+   ({profile,bookmarks,raw,applications=[],completed={}}=JSON.parse(decode(bytes)))
+  }else{profile={name,email};raw='';bookmarks=[];applications=[];completed={};await save()}
   welcome()
  }catch(err){$('autherror').textContent=err.name==='OperationError'?'Incorrect password or unreadable profile.':'Storage unavailable. Open in Chrome or use demo mode.'}
  finally{$('password').value='';for(const id of ['submit','demo','toggle'])$(id).disabled=false}
 };
-$('demo').onclick=()=>{guest=true;profile={name:'Arun',headline:'AI & ML student',skills:'Python, SQL, Excel, Git, pandas',level:'Student'};raw='';bookmarks=[];welcome()};
+$('demo').onclick=()=>{guest=true;profile={name:'Arun',headline:'AI & ML student',skills:'Python, SQL, Excel, Git, pandas',level:'Student',target:'Data Analyst',location:'Indore',education:'B.Tech in AI and ML',projects:'Analyzed 1,200 sales records with Python and SQL to compare regional trends.'};raw='';bookmarks=[];applications=[];completed={};welcome()};
 function welcome(){
  $('auth').hidden=true;$('welcome').hidden=false;$('hello').textContent=profile.name+'!';
  timer=setTimeout(enter,matchMedia('(prefers-reduced-motion: reduce)').matches?300:2400)
@@ -272,15 +343,21 @@ function source(){
 $('profileForm').onsubmit=async e=>{
  e.preventDefault();const data=readFields();
  if(!data.name||(!data.skills&&!$('raw').value.trim())){$('formError').textContent='Add your name and skills or resume text.';return}
- profile=data;raw=$('raw').value;
+ const before={profile,raw};profile=data;raw=$('raw').value;
  try{await save();$('formError').textContent='';$('custom').value='';navigate('jobs')}
- catch{$('formError').textContent='Could not save. Check available browser storage.'}
+ catch{profile=before.profile;raw=before.raw;$('formError').textContent='Could not save. Check available browser storage.'}
 };
 function navigate(target){
  if(target!=='profile'&&!profile.skills&&!raw){notice('Add your skills and save your profile first.');return}
- view=target;$('profileView').hidden=view!=='profile';$('jobView').hidden=view==='profile';
- for(const id of ['profile','jobs','saved'])$(id+'Nav').className='ghost'+(view===id?' active':'');
- if(view!=='profile'){
+ view=target;
+ $('profileView').hidden=view!=='profile';
+ $('jobView').hidden=!['jobs','saved'].includes(view);
+ $('labView').hidden=view!=='lab';
+ $('trackView').hidden=view!=='track';
+ for(const id of ['profile','jobs','saved','lab','track'])$(id+'Nav').className='ghost'+(view===id?' active':'');
+ if(view==='lab'){openLab()}
+ else if(view==='track'){renderTracker()}
+ else if(view!=='profile'){
   $('search').value='';$('display').textContent=profile.name;
   $('avatar').textContent=profile.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   $('bio').textContent=[profile.headline,profile.level,profile.city].filter(Boolean).join(' • ');
@@ -290,11 +367,12 @@ function navigate(target){
  }
  window.scrollTo(0,0)
 }
-for(const id of ['profile','jobs','saved'])$(id+'Nav').onclick=()=>navigate(id);
+for(const id of ['profile','jobs','saved','lab','track'])$(id+'Nav').onclick=()=>navigate(id);
 $('edit').onclick=()=>navigate('profile');
 $('compare').onclick=()=>{navigate('jobs');$('cards').scrollIntoView({block:'start'})};
 $('search').oninput=render;$('sort').onchange=render;
 function render(){
+ displayStats();
  const list=$('cards');list.replaceChildren();
  const q=$('search').value.toLowerCase().trim(),sort=$('sort').value;
  const results=matches.filter(r=>(view!=='saved'||bookmarks.includes(r.title))&&(r.title+' '+r.description).toLowerCase().includes(q));
@@ -328,9 +406,13 @@ function render(){
   if(!custom){
    const btn=add(actions,'button',bookmarks.includes(r.title)?'★ Saved':'☆ Save role');
    btn.onclick=async()=>{const old=bookmarks;bookmarks=old.includes(r.title)?old.filter(x=>x!==r.title):[...old,r.title];btn.disabled=true;
-    try{await save();if(view==='saved')render();else btn.textContent=bookmarks.includes(r.title)?'★ Saved':'☆ Save role'}
+    try{await save();displayStats();if(view==='saved')render();else btn.textContent=bookmarks.includes(r.title)?'★ Saved':'☆ Save role'}
     catch{bookmarks=old;notice('Could not save this role.')}finally{btn.disabled=false}}
   }
+  const lab=add(actions,'button','Compare roles','ghost');
+  lab.onclick=()=>{focusTitle=r.title;navigate('lab')};
+  const track=add(actions,'button','+ Track','ghost');
+  track.onclick=()=>startEntry(r);
  }
 }
-</script></body></html>
+</script><script src="workspace.js"></script></body></html>

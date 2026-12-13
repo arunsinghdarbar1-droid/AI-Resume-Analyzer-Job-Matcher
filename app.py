@@ -118,6 +118,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_GET(self):
+        if self.path in ("/workspace.js", "/workspace.css"):
+            kind = "text/javascript" if self.path.endswith(".js") else "text/css"
+            self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), kind + "; charset=utf-8")
+            return
         if self.path != "/":
             return self.send_error(404)
         self.reply(Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")

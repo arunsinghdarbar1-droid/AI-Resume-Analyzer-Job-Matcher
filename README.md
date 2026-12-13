@@ -10,6 +10,14 @@ A personal job-search workspace by Arun Singh Panwar. Create a local account or 
 - Other systems: create a Python virtual environment, run `python -m pip install -r requirements.txt`, then `python app.py` and open http://127.0.0.1:8765.
 - Portable edition: run `npm install --ignore-scripts --no-save --no-package-lock pdfjs-dist@5.6.205`, then `python build_offline.py`. Open RoleLens-Pro.html in a current Chrome browser. Keep the same browser, file name and location for returning sign-ins. The generated file bundles Mozilla PDF.js and its Apache license.
 
+## Try a complete job search
+
+1. Choose **Explore demo** or save your own profile. Under **Jobs**, paste a posting such as “Python and Docker” and compare it.
+2. Select **Compare roles**. Use **Swap** to change which role drives the evidence review and practice checklist. A skill listed only in Skills may deserve a concrete project example.
+3. Select missing skills in the simulator to see how coverage could change with text similarity held fixed. This preview leaves your profile unchanged. Download the plain-text review for offline practice.
+4. Track an opening by entering the company, title, stage and optional deadline, notes, URL or posting. **Tracker** shows follow-ups using your device date. Offers and closed applications leave the reminder count. Reminders appear inside the app only.
+5. Use **Analyze listing** on a saved description to revisit the comparison. Signed-in accounts keep openings and practice steps encrypted alongside the profile. Downloaded reviews are unencrypted. Demo entries are temporary.
+
 ## How it works
 
 The UI extracts common English headings and field patterns, then ranks 12 illustrative role descriptions using listed-skill overlap (70%) and pairwise TF-IDF cosine similarity (30%). Without recognized role skills only text similarity counts. The browser uses the editable career fields, falling back to raw text when empty. Contact fields are excluded from the structured matching input. The original Python /match API remains available for the six baseline roles. The local /extract endpoint reads PDF text. The portable build parses files in the browser.
