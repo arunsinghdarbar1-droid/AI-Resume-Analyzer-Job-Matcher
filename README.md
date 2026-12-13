@@ -8,7 +8,7 @@ A personal job-search workspace by Arun Singh Panwar. Create a local account or 
 
 - Windows with Python 3.10–3.13: run Start.bat. The first setup downloads packages.
 - Other systems: create a Python virtual environment, run `python -m pip install -r requirements.txt`, then `python app.py` and open http://127.0.0.1:8765.
-- Portable edition: run `npm install --ignore-scripts --no-save --no-package-lock pdfjs-dist@5.6.205`, then `python build_offline.py`. Open RoleLens-Pro.html in a current Chrome browser. Keep the same browser, file name and location for returning sign-ins. The generated file bundles Mozilla PDF.js and its Apache license.
+- Portable edition: run `npm install --ignore-scripts --no-save --no-package-lock pdfjs-dist@5.6.205`, then `python build_offline.py`. Open RoleLens-Pro.html in a current Chrome browser. Keep the same browser, file name and location for returning sign-ins. The generated file embeds Mozilla PDF.js, standard fonts and their license notices. PDF text extraction uses a local module worker with a 15-second deadline. For unsupported fonts or layouts, review the extracted fields or paste verified text. The browser accepts UTF-8 TXT and simple DOCX with up to 1,500 paragraphs.
 
 ## Try a complete job search
 
@@ -69,7 +69,7 @@ For a local evidence review independent of the web server, install PyYAML for th
     python tools/build_skill_packages.py
     python -m unittest -v
 
-Extract dist/RoleLens-Free-v1.3.1.zip. Follow its README and try the synthetic resume and job. The builder copies only approved files and validates metadata and archive membership. The agent uses shared Python document parsing and skill recognition. The existing browser matcher remains independent for offline use. The new /review route returns line references and weighted job coverage separately from the legacy /match ranking. Section checks and wording overlap are for self-review only.
+Extract dist/RoleLens-Free-v1.3.2.zip. Follow its README and try the synthetic resume and job. The builder copies only approved files and validates metadata and archive membership. The agent uses shared Python document parsing and skill recognition. The existing browser matcher remains independent for offline use. The new /review route returns line references and weighted job coverage separately from the legacy /match ranking. Section checks and wording overlap are for self-review only.
 
 Use private, trusted documents locally. The helper needs no model or network. A remote assistant may receive context if you share it. Verify redactions and avoid posting private documents in issues. Commercial extensions are outside this repository.
 

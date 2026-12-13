@@ -12,10 +12,18 @@ def load(filename, job=False):
             or any(p.is_symlink() for p in [path, *path.parents])
             or not path.resolve().is_relative_to(Path.cwd().resolve())):
         raise ValueError("Use a relative file without links or parent traversal.")
-    if not path.is_file() or (job and path.suffix.lower() != '.txt'):
+    if not path.is_file() or path.stat().st_nlink != 1 or (job and path.suffix.lower() != '.txt'):
         raise ValueError("Check file and use TXT for job descriptions.")
     with path.open('rb') as stream:
-        return parse(path.name, stream.read(LIMIT+1))
+        # UTF-8 encodes at most four bytes per character, plus an optional BOM.
+        limit = 4*(20000 if job else 60000)+3 if path.suffix.lower()=='.txt' else LIMIT
+        data = stream.read(limit+1)
+    if len(data)>limit:
+        raise ValueError("File exceeds the document limit.")
+    text = parse(path.name, data)
+    if job and len(text)>20000:
+        raise ValueError("Use a job description up to 20,000 characters.")
+    return text
 
 
 def bounded_text(parts):

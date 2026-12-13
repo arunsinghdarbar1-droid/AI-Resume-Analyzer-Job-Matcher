@@ -335,61 +335,98 @@ async function readDocx(bytes){
  const view=new DataView(bytes.buffer),u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true);
  let end=bytes.length-22;
  while(end>=0&&u32(end)!==0x06054b50)end--;
- if(end<0)throw Error();
- let pos=u32(end+16);
+ if(end<0||end+22+u16(end+20)!==bytes.length||u32(end+4)||u16(end+8)!==u16(end+10)||u16(end+10)>256)throw Error();
+ const directory=u32(end+16),names=new Set(),utf8=new TextDecoder('utf-8',{fatal:true});
+ let pos=directory,total=0,documentEntry;
+ if(directory+u32(end+12)!==end)throw Error();
  for(let i=0;i<u16(end+10);i++){
-  const n=u16(pos+28),name=decode(bytes.slice(pos+46,pos+46+n));
-  if(name==='word/document.xml'){
-   if(u32(pos+24)>8000000)throw Error();
-   const offset=u32(pos+42),start=offset+30+u16(offset+26)+u16(offset+28);
-   const part=bytes.slice(start,start+u32(pos+20));let xml;
-   if(u16(pos+10)===0)xml=decode(part);
-   else{
-    const stream=new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    const reader=stream.getReader(),chunks=[];let size=0;
-    while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8000000){await reader.cancel();throw Error()}chunks.push(value)}
-    xml=await new Blob(chunks).text()
-   }
-   if(/<!DOCTYPE/i.test(xml))throw Error();
-   const doc=new DOMParser().parseFromString(xml,'application/xml');
-   // Preserve manual Word breaks and tab-separated labels inside paragraphs.
-   return [...doc.getElementsByTagNameNS('*','p')].map(p=>{
-    const parts=[];
-    for(const node of p.getElementsByTagNameNS(p.namespaceURI,'*')){
-     if(node.localName==='t')parts.push(node.textContent);
-     else if(node.localName==='tab')parts.push('\t');
-     else if(['br','cr'].includes(node.localName))parts.push('\n');
-    }
-    return parts.join('');
-   }).join('\n')
-  }
+  if(pos+46>end||u32(pos)!==0x02014b50)throw Error();
+  const n=u16(pos+28),name=utf8.decode(bytes.subarray(pos+46,pos+46+n)),key=name.toLowerCase();
+  total+=u32(pos+24);
+  if(!n||names.has(key)||u32(pos+24)>8000000||total>20000000||u16(pos+8)&1||
+     ![0,8].includes(u16(pos+10))||(u16(pos+40)&0xf000)===0xa000||
+     name.startsWith('/')||name.includes('\\')||name.includes(':')||name.includes('\0')||name.split('/').includes('..')||
+     /^(word\/(embeddings|activex)\/)|\.bin$/i.test(name))throw Error();
+  names.add(key);
+  if(name==='word/document.xml')documentEntry=pos;
   pos+=46+n+u16(pos+30)+u16(pos+32)
  }
- throw Error()
+ if(pos!==end||documentEntry===undefined||!names.has('[content_types].xml'))throw Error();
+ pos=documentEntry;
+ const offset=u32(pos+42),start=offset+30+u16(offset+26)+u16(offset+28);
+ if(u32(offset)!==0x04034b50||u16(offset+6)!==u16(pos+8)||u16(offset+8)!==u16(pos+10)||
+    start+u32(pos+20)>directory||utf8.decode(bytes.subarray(offset+30,offset+30+u16(offset+26)))!=='word/document.xml')throw Error();
+ const part=bytes.slice(start,start+u32(pos+20));let xml;
+ if(u16(pos+10)===0){
+   if(part.length!==u32(pos+24))throw Error();
+   xml=utf8.decode(part)
+ }
+ else{
+  const stream=new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const reader=stream.getReader(),chunks=[];let size=0;
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8000000){await reader.cancel();throw Error()}chunks.push(value)}
+  if(size!==u32(pos+24))throw Error();
+  xml=utf8.decode(await new Blob(chunks).arrayBuffer())
+ }
+ if(/<!DOCTYPE|<!ENTITY|\x00/i.test(xml))throw Error();
+ const doc=new DOMParser().parseFromString(xml,'application/xml');
+ if(doc.documentElement.localName!=='document'||doc.querySelector('parsererror'))throw Error();
+ const paragraphs=doc.getElementsByTagNameNS('*','p');
+ if(paragraphs.length>1500)throw Error();
+ // Preserve manual Word breaks and tab-separated labels inside paragraphs.
+ return [...paragraphs].map(p=>{
+  const parts=[];
+  for(const node of p.getElementsByTagNameNS(p.namespaceURI,'*')){
+   if(node.localName==='t')parts.push(node.textContent);
+   else if(node.localName==='tab')parts.push('\t');
+   else if(['br','cr'].includes(node.localName))parts.push('\n');
+  }
+  return parts.join('');
+ }).join('\n')
 }
 async function readPdf(bytes){
  const moduleURL=s=>URL.createObjectURL(new Blob([unpack(s)],{type:'text/javascript'}));
- const lib=moduleURL(pdfAssets[0]),worker=moduleURL(pdfAssets[1]);
- let task;
+ if(bytes.length<5||decode(bytes.subarray(0,5))!=='%PDF-')throw Error();
+ const lib=moduleURL(pdfAssets[0]);
+ let task,port,timer;
  try{
   const pdf=await import(lib);
-  globalThis.pdfjsWorker=await import(worker);
-  pdf.GlobalWorkerOptions.workerSrc=worker;
-  task=pdf.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true});
-  const doc=await task.promise;
+  // file:// has an opaque origin. Supply the pinned worker module directly.
+  port=new Worker('data:text/javascript;base64,'+pdfAssets[1],{type:'module'});
+  pdf.GlobalWorkerOptions.workerPort=port;
+  class EmbeddedFonts{
+   async fetch({kind,filename}){
+    if(kind!=='standardFontDataUrl'||!Object.hasOwn(pdfAssets[2],filename))throw Error('Unsupported PDF resource');
+    return unpack(pdfAssets[2][filename])
+   }
+  }
+  const deadline=new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('PDF timeout')),15000);
+   port.onerror=()=>reject(Error('PDF worker unavailable'));
+  });
+  const bounded=promise=>Promise.race([promise,deadline]);
+  task=pdf.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true,
+   useWorkerFetch:false,BinaryDataFactory:EmbeddedFonts});
+  const doc=await bounded(task.promise);
   if(doc.numPages>20)throw Error();
   let text='';
   for(let i=1;i<=doc.numPages;i++){
-   const page=await doc.getPage(i);let y;
-   for(const item of (await page.getTextContent()).items){
+   const page=await bounded(doc.getPage(i));let y;
+   for(const item of (await bounded(page.getTextContent())).items){
     if(!item.transform)continue;
     const row=item.transform[5];if(y!==undefined&&Math.abs(y-row)>3)text+='\n';
-    text+=item.str+(item.hasEOL?'\n':' ');y=row
+    text+=item.str+(item.hasEOL?'\n':' ');y=row;
+    if(text.length>60000)throw Error('PDF text limit')
    }
+   page.cleanup();
    text+='\n'
   }
   return text
- }finally{if(task)await task.destroy();URL.revokeObjectURL(lib);URL.revokeObjectURL(worker)}
+ }finally{
+  clearTimeout(timer);
+  if(port)port.terminate();
+  URL.revokeObjectURL(lib)
+ }
 }
 async function loadFile(f){
  if(!f||importing)return;
@@ -397,13 +434,14 @@ async function loadFile(f){
  importing=true;$('match').disabled=true;$('alert').textContent='Reading your resume…';
  try{
   const bytes=new Uint8Array(await f.arrayBuffer());let t;
-  if(/\.txt$/i.test(f.name))t=decode(bytes);
+  if(/\.txt$/i.test(f.name))t=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   else if(/\.docx$/i.test(f.name))t=await readDocx(bytes);
   else if(pdfAssets)t=await readPdf(bytes);
   else if(location.protocol==='http:'){
    const response=await fetch('/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,file:pack(bytes)})});
    if(!response.ok)throw Error();t=(await response.json()).text
   }else throw Error();
+  if(t.includes('\0'))throw Error();
   fillProfile(t)
  }catch(e){$('alert').textContent='Could not read this file. Use a text PDF (up to 20 pages), DOCX or paste resume text.'}
  finally{importing=false;$('match').disabled=false;$('file').value=''}

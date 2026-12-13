@@ -23,10 +23,42 @@ doc = Document()
 for i,line in enumerate(lines):
     if line=='Projects':
         canvas.showPage()
+    canvas.setFont(("Helvetica","Times-Roman","Courier-Bold","Helvetica-Oblique")[i%4],12)
     canvas.drawString(50,750-i*20,line)
     doc.add_paragraph(line)
 canvas.save()
 doc.save(word)
+
+
+def check_refusals(page):
+    from zipfile import ZipFile
+    def modified(extra):
+        data=BytesIO()
+        with ZipFile(BytesIO(word.getvalue())) as src, ZipFile(data,'w') as out:
+            for name in src.namelist():
+                out.writestr(name,src.read(name))
+            out.writestr(extra,b"fixture")
+        return data.getvalue()
+    pages=BytesIO()
+    c=Canvas(pages)
+    for _ in range(21):
+        c.drawString(20,700,"Synthetic document page")
+        c.showPage()
+    c.save()
+    for name,data in [
+        ('invalid.txt', b'Example User, Python'+bytes([255])),
+        ('nul.txt', b'Example User, Python'+bytes([0])),
+        ('bad.pdf', b'not a valid PDF file'),
+        ('long.pdf',pages.getvalue()),
+        ('duplicate.docx',modified('word/DOCUMENT.XML')),
+        ('embedded.docx',modified('word/embeddings/test.bin')),
+        ('unsafe.docx',modified('../outside.txt')),
+    ]:
+        page.set_input_files("#file",dict(name=name,mimeType="application/octet-stream",buffer=data))
+        page.wait_for_function("!importing && document.querySelector('#alert').innerText.startsWith('Could not')")
+        assert page.input_value('#p_name')=='Example Tester'
+        assert page.is_enabled('#match')
+    print("Passed seven refused imports and profile preservation")
 
 
 def check_layouts(page):
@@ -59,6 +91,10 @@ def check(browser, url):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)[:300]))
     page.on("console", lambda m: print("Browser:",m.text[:300]) if m.type in ("error","warning") else None)
+    warnings,workers,remote=[],[],[]
+    page.on("console",lambda m:warnings.append(m.text) if m.type=="warning" else None)
+    page.on("worker",lambda worker:workers.append(worker.url[:32]))
+    page.on("request",lambda request:remote.append(request.url) if request.url.startswith(("http:", "https:")) else None)
     page.goto(url)
     evaluate(
         unittest.TestCase(),
@@ -77,6 +113,7 @@ def check(browser, url):
     assert page.inner_text('#hello')=='Example Tester!'
     page.click('#skip')
     check_layouts(page)
+    check_refusals(page)
     for name,data in [('resume.docx',word),('resume.pdf',pdf)]:
         print("Importing", name)
         page.set_input_files('#file',dict(name=name,mimeType='application/octet-stream',buffer=data.getvalue()))
@@ -89,6 +126,11 @@ def check(browser, url):
         if name.endswith('docx'):
             page.click('#alert button')
             assert page.input_value('#p_name')=='Example Tester'
+    if url.startswith("file:"):
+        assert any(w.startswith("data:text/javascript") for w in workers)
+        assert not remote, remote
+        assert not any("fake worker" in w or "standardFontDataUrl" in w for w in warnings),warnings
+        print("Passed offline multi-font PDF, dedicated worker and zero HTTP requests")
     page.click('#match')
     page.wait_for_selector('article')
     assert page.locator('article').count()==12

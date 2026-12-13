@@ -64,6 +64,27 @@ class Agent(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load(path)
 
+    def test_job_reader_limit(self):
+        with tempfile.TemporaryDirectory(dir=".") as folder:
+            path=Path(folder).resolve().relative_to(Path.cwd())/'job.txt'
+            path.write_text('🚀'*20000,encoding='utf-8-sig')
+            self.assertEqual(len(load(path,True)),20000)
+            for count in (20001,80004):
+                path.write_bytes(b'x'*count)
+                with self.assertRaises(ValueError):
+                    load(path,True)
+
+    def test_hardlinked_input(self):
+        with tempfile.TemporaryDirectory(dir=".") as folder:
+            path=Path(folder).resolve().relative_to(Path.cwd())/'cv.txt'
+            path.write_text('Synthetic Python project')
+            try:
+                path.with_name('copy.txt').hardlink_to(path)
+            except OSError:
+                self.skipTest('No hardlink support')
+            with self.assertRaises(ValueError):
+                load(path)
+
     def test_either_language(self):
         job = 'Required: Python or Java and SQL. Preferred: Docker'
         result = review(CV, job)

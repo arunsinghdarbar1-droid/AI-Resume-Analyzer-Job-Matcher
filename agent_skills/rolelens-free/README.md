@@ -1,4 +1,4 @@
-# RoleLens Free v1.3.1 • release candidate
+# RoleLens Free v1.3.2 • release candidate
 Arun Singh Panwar | Applicant self-review | MIT core
 
 Extract into a dedicated folder. Open a terminal there. Use Python 3.10+ and run the following on Windows.
@@ -7,7 +7,7 @@ Extract into a dedicated folder. Open a terminal there. Use Python 3.10+ and run
     .venv\Scripts\python -m pip install -r requirements.txt
     .venv\Scripts\python scripts\analyze.py references\resume.txt references\job.txt
 
-On Linux/macOS use python3 and .venv/bin/python. TXT works with Python alone. The example yields 57% coverage (4/7). Replace the input paths with your own relative files, or invoke the installed script by absolute path from a separate input directory. No parent traversal or symlinks. Do not redistribute a folder containing personal data. To use with a compatible agent, put this complete folder under its skill directory using the frontmatter name. Try “Review the two fictional files in references”. Hosted script access needs verification.
+On Linux/macOS use python3 and .venv/bin/python. TXT works with Python alone. The example yields 57% coverage (4/7). Replace the input paths with your own relative files, or invoke the installed script by absolute path from a separate input directory. Use regular files without parent traversal, symlinks or hard links. Do not redistribute a folder containing personal data. To use with a compatible agent, put this complete folder under its skill directory using the frontmatter name. Try “Review the two fictional files in references”. Hosted script access needs verification.
 
 ## Interpretation and privacy
 Review sections by inclusive extracted line numbers. Coverage uses skill weights 2 required and 1 optional. Structure averages eight Boolean checks. Work dates count unique calendar months for month-level ranges or rough years for year-only ranges. Mixed precision requires review. Partial years, multi-column order, ambiguous wording, OR clauses, unfamiliar skills and claimed outcomes need human review. The parser accepts searchable PDFs through 20 pages, DOCX and UTF-8 TXT, up to 3 MiB and 60,000 characters. Job text is TXT up to 20,000 characters. Use reviewed OCR text for scans. Only process trusted documents in a restricted environment. Limits do not provide sandboxing.
