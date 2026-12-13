@@ -17,8 +17,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          pip install -r requirements.txt playwright reportlab coverage
-          python -m coverage run --source=app -m unittest -v
+          pip install -r requirements.txt playwright reportlab coverage PyYAML
+          python -m coverage run --source=app,rolelens_core -m unittest -v
           python -m coverage report -m
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
           npm install --ignore-scripts --no-save --no-package-lock pdfjs-dist@5.6.205

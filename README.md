@@ -22,7 +22,7 @@ A personal job-search workspace by Arun Singh Panwar. Create a local account or 
 
 The UI extracts common English headings and field patterns, then ranks 12 illustrative role descriptions using listed-skill overlap (70%) and pairwise TF-IDF cosine similarity (30%). Without recognized role skills only text similarity counts. The browser uses the editable career fields, falling back to raw text when empty. Contact fields are excluded from the structured matching input. The original Python /match API remains available for the six baseline roles. The local /extract endpoint reads PDF text. The portable build parses files in the browser.
 
-These scores measure wording, not hiring odds. Verify inferred fields, particularly multi-column content. No OCR, recruiter contact, live job feed or employer referrals. LinkedIn and Indeed searches open only when selected and include role, work preference and location if provided.
+These scores measure wording, not hiring odds. Verify inferred fields, particularly multi-column content. The portable edition has no OCR or live feed. The local server offers optional OCR and Greenhouse lookup. Neither contacts recruiters. LinkedIn and Indeed searches open only when selected and include role, work preference and location if provided.
 
 ## Privacy
 
@@ -60,3 +60,15 @@ Extract the complete folder. Start.bat installs requirements in a virtual enviro
 - Google sign-in and cloud storage are optional. In a dedicated Supabase project run cloud.sql once, enable Google as an Auth provider and configure its OAuth credentials in Supabase. Register the Supabase callback URL in Google and allow http://127.0.0.1:8765/ in Supabase Auth redirects. Set SUPABASE_URL (https://PROJECT.supabase.co without a trailing slash) and SUPABASE_PUBLISHABLE_KEY (sb_publishable_ prefix) in your local environment before launching. Never use a private key. Google verifies identity for cloud access. A separate vault password encrypts data locally. Use Studio to manually replace the cloud backup. Restore on Google login in a fresh browser with the same password. Backups include all saved resume data and applications. Deleting a local profile leaves cloud data intact. Remove the corresponding row in Supabase to delete the backup. Tokens are in memory until reload or expiry.
 
 External services require separate setup and availability. Local accounts remain usable independently. Use synthetic data when testing.
+
+## RoleLens AI Agent • Free v1.0 candidate
+
+For a local evidence review independent of the web server, install PyYAML for the builder, then run the following from this repository.
+
+    python -m pip install PyYAML reportlab
+    python tools/build_skill_packages.py
+    python -m unittest -v
+
+Extract dist/RoleLens-Free-v1.0.zip. Follow its README and try the synthetic resume and job. The builder copies only approved files and validates metadata and archive membership. The agent uses shared Python document parsing and skill recognition. The existing browser matcher remains independent for offline use. The new /review route returns line references and weighted job coverage separately from the legacy /match ranking. Section checks and wording overlap are for self-review only.
+
+Use private, trusted documents locally. The helper needs no model or network. A remote assistant may receive context if you share it. Verify redactions and avoid posting private documents in issues. Commercial extensions are outside this repository.

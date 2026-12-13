@@ -2,14 +2,12 @@
 from services import service
 import base64
 import json
-import re
+from rolelens_core.skills import evidence, skills
+from rolelens_core.review import review
+from rolelens_core.parser import parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile
 
-from docx import Document
-from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 ROLES = {
@@ -20,49 +18,6 @@ ROLES = {
     "Data Engineer": "Develop ETL pipelines with Python, SQL, Spark, Airflow and AWS.",
     "AI Research Intern": "Experiment with NLP and deep learning using PyTorch, Python, NumPy and statistics.",
 }
-TERMS = ("Python|SQL|Excel|Power BI|Tableau|statistics|pandas|NumPy|scikit-learn|"
-         "machine learning|deep learning|NLP|PyTorch|TensorFlow|Java|C++|C#|JavaScript|"
-         "TypeScript|React|Node.js|HTML|CSS|AWS|Azure|Git|Docker|Kubernetes|FastAPI|"
-         "Django|Flask|PostgreSQL|MongoDB|Spark|Airflow|ETL|REST|Linux|Figma|Go|"
-         "Spring Boot|MySQL|GCP|R programming|Next.js|Tailwind CSS").split("|")
-ALIASES = {"scikit-learn": ["sklearn", "scikit learn"], "Power BI": ["powerbi"],
-           "machine learning": ["ML"], "NLP": ["natural language processing"],
-           "PostgreSQL": ["postgres"], "Node.js": ["nodejs"], "React": ["react.js"],
-           "JavaScript": ["JS"], "Go": ["golang"]}
-
-# Keep these expressions in sync with the browser matcher.
-CONTEXT = {
-    "Go": "golang|Go(?!-live\\b|\\s+(?:live|to\\s+(?:checkout|market|the)|through|ahead|back|into|beyond)\\b)",
-    "REST": "REST(?!\\s+of\\b)",
-    "React": "React(?:\\.?js)?(?!\\s+to\\s+(?:alerts|changes|feedback|events)\\b)",
-    "JavaScript": "JavaScript|(?<!\\.)JS",
-    "Python": "Python(?:3(?:\\.\\d+)?)?",
-    "Kubernetes": "Kubernetes|K8s"
-}
-
-
-def skills(text):
-    found = set()
-    text = " ".join(text.split())
-    for term in TERMS:
-        names = [term] + ALIASES.get(term, [])
-        pattern = CONTEXT.get(term) or "|".join(map(re.escape, names))
-        if re.search(r"(?<![\w+#])(?:" + pattern + r")(?![\w+#])", text, re.I):
-            found.add(term)
-    return found
-
-
-def evidence(resume, terms):
-    """Return the first matching line number without copying personal text."""
-    remaining = set(terms)
-    positions = {}
-    for number, line in enumerate(resume.splitlines(), 1):
-        if not remaining:
-            break
-        hits = skills(line) & remaining
-        positions.update({term: number for term in hits})
-        remaining -= hits
-    return positions
 
 
 def rank(resume, custom=""):
@@ -93,30 +48,7 @@ def rank(resume, custom=""):
 
 
 def extract(name, encoded):
-    try:
-        data = BytesIO(base64.b64decode(encoded, validate=True))
-        if name.lower().endswith(".pdf"):
-            pdf = PdfReader(data)
-            if pdf.is_encrypted or len(pdf.pages) > 20:
-                raise ValueError()
-            text = "\n".join(page.extract_text() or "" for page in pdf.pages)
-        elif name.lower().endswith(".docx"):
-            with ZipFile(data) as archive:
-                if sum(f.file_size for f in archive.infolist()) > 20000000:
-                    raise ValueError()
-            doc = Document(data)
-            lines = [p.text for p in doc.paragraphs]
-            lines.extend(c.text for t in doc.tables for r in t.rows for c in r.cells)
-            text = "\n".join(lines)
-        elif name.lower().endswith(".txt"):
-            text = data.read().decode("utf-8-sig")
-        else:
-            raise ValueError()
-    except Exception:
-        raise ValueError("Use a readable TXT, DOCX or unlocked PDF (up to 20 pages).") from None
-    if not text.strip():
-        raise ValueError("No text found. Paste the resume text or use a searchable PDF.")
-    return text
+    return parse(name, base64.b64decode(encoded, validate=True))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -143,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")
 
     def do_POST(self):
-        if (self.path not in ("/match", "/extract", "/jobs", "/ocr", "/coach", "/config") or self.headers.get("Host") != "127.0.0.1:8765"
+        if (self.path not in ("/review", "/match", "/extract", "/jobs", "/ocr", "/coach", "/config") or self.headers.get("Host") != "127.0.0.1:8765"
                 or self.headers.get("Origin") != "http://127.0.0.1:8765"
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
@@ -152,6 +84,9 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 5000000:
                 raise ValueError("Request too large.")
             payload = json.loads(self.rfile.read(size))
+            if self.path == "/review":
+                self.reply(json.dumps(review(payload["resume"], payload.get("job"))).encode())
+                return
             if self.path == "/extract":
                 text = extract(payload["name"], payload["file"])
                 self.reply(json.dumps({"text": text}).encode())

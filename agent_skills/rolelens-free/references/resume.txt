@@ -1,0 +1,6 @@
+Skills
+Python, SQL, communication
+Projects
+Built a Python pipeline to validate 500 records with SQL.
+Education
+B.Tech in Computer Science
