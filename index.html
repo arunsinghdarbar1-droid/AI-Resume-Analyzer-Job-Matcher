@@ -241,7 +241,7 @@ function parseResume(input){
  for(const line of lines){
   let hit=false;
   for(const [key,pattern] of Object.entries(headings)){
-   const found=line.match(new RegExp('^(?:'+pattern+')(?:\\s*[:–-]\\s*(.*))?$','i'));
+   const found=line.match(new RegExp('^(?:'+pattern+')(?:\\s*(?:[:–—-]|\\t)\\s*(.*))?$','i'));
    if(found){part=key;hit=true;if(found[1])(blocks[key]??=[]).push(found[1]);break}
   }
   if(!hit){if(part)(blocks[part]??=[]).push(line);else top.push(line)}
@@ -294,7 +294,16 @@ async function readDocx(bytes){
    }
    if(/<!DOCTYPE/i.test(xml))throw Error();
    const doc=new DOMParser().parseFromString(xml,'application/xml');
-   return [...doc.getElementsByTagNameNS('*','p')].map(p=>[...p.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join('')).join('\n')
+   // Preserve manual Word breaks and tab-separated labels inside paragraphs.
+   return [...doc.getElementsByTagNameNS('*','p')].map(p=>{
+    const parts=[];
+    for(const node of p.getElementsByTagNameNS(p.namespaceURI,'*')){
+     if(node.localName==='t')parts.push(node.textContent);
+     else if(node.localName==='tab')parts.push('\t');
+     else if(['br','cr'].includes(node.localName))parts.push('\n');
+    }
+    return parts.join('');
+   }).join('\n')
   }
   pos+=46+n+u16(pos+30)+u16(pos+32)
  }
@@ -363,7 +372,12 @@ function navigate(target){
  $('jobView').hidden=!['jobs','saved'].includes(view);
  $('labView').hidden=view!=='lab';
  $('trackView').hidden=view!=='track';
- for(const id of ['profile','jobs','saved','lab','track'])$(id+'Nav').className='ghost'+(view===id?' active':'');
+ for(const id of ['profile','jobs','saved','lab','track']){
+  const button=$(id+'Nav');
+  button.className='ghost'+(view===id?' active':'');
+  if(view===id)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ }
  if(view==='lab'){openLab()}
  else if(view==='track'){renderTracker()}
  else if(view!=='profile'){

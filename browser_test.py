@@ -29,6 +29,30 @@ canvas.save()
 doc.save(word)
 
 
+def check_layouts(page):
+    page.set_viewport_size({"width": 320, "height": 780})
+    current = page.locator('nav [aria-current="page"]')
+    assert current.count() == 1 and current.get_attribute("id") == "profileNav"
+    assert page.evaluate("document.body.scrollWidth") <= 320
+    assert page.evaluate("Array.from(document.querySelectorAll('nav button')).every(b => b.offsetHeight >= 44)")
+    sample = "Test User\nEducation — B.Tech\nSkills\tPython, SQL, Looker\nProjects — Built reports"
+    manual = Document()
+    manual.add_paragraph(sample)
+    buf = BytesIO()
+    manual.save(buf)
+    for name, data in [("inline.txt", sample.encode()), ("breaks.docx", buf.getvalue())]:
+        page.set_input_files("#file", dict(name=name, mimeType="application/octet-stream", buffer=data))
+        page.wait_for_selector("#alert button")
+        assert page.input_value("#p_name") == "Test User"
+        assert page.input_value("#p_education") == "B.Tech"
+        assert "Looker" in page.input_value("#p_skills")
+        assert page.input_value("#p_projects") == "Built reports"
+        page.locator("#alert button").press("Enter")
+        assert page.input_value("#p_name") == "Example Tester"
+    page.set_viewport_size({"width": 1280, "height": 800})
+    print("Passed inline TXT, manual DOCX breaks, keyboard undo and 320px navigation")
+
+
 def check(browser, url):
     page = browser.new_page()
     page.set_default_timeout(10000)
@@ -52,6 +76,7 @@ def check(browser, url):
     page.wait_for_selector('#hello')
     assert page.inner_text('#hello')=='Example Tester!'
     page.click('#skip')
+    check_layouts(page)
     for name,data in [('resume.docx',word),('resume.pdf',pdf)]:
         print("Importing", name)
         page.set_input_files('#file',dict(name=name,mimeType='application/octet-stream',buffer=data.getvalue()))
@@ -114,7 +139,8 @@ def check(browser, url):
     assert page.locator('article').count()==1
     page.set_viewport_size({'width':390,'height':800})
     assert page.evaluate('document.body.scrollWidth')<=390
-    page.click('#trackNav')
+    page.locator('#trackNav').press('Enter')
+    assert page.get_attribute('nav [aria-current="page"]', 'id') == 'trackNav'
     page.wait_for_selector('.tracker-entry')
     assert page.evaluate('document.body.scrollWidth') <= 390
     page.select_option('#filterStage','Offer')
