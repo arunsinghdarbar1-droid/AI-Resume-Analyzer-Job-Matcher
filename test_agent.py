@@ -64,6 +64,31 @@ class Agent(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load(path)
 
+    def test_either_language(self):
+        job = 'Required: Python or Java and SQL. Preferred: Docker'
+        result = review(CV, job)
+        self.assertEqual((result['earned'], result['possible'], result['coverage']), (4,5,80))
+        self.assertEqual(result['required_gaps'], [])
+        self.assertEqual(result['matched'], ['Python','SQL'])
+        both = review('Skills: Python, Java, SQL', job)
+        self.assertEqual(both['coverage'],80)
+
+    def test_missing_choice(self):
+        result = review('Experience with Excel', 'Required: Python or Java or Go')
+        self.assertEqual(result['required_gaps'], ['Go or Java or Python'])
+        self.assertEqual(result['possible'],2)
+        self.assertEqual(result['coverage'],0)
+
+    def test_distinct_choices(self):
+        result = review('Projects: Python and AWS', 'Python or Java, AWS or Azure')
+        self.assertEqual(result['coverage'],100)
+        self.assertEqual(result['possible'],4)
+
+    def test_path_policy(self):
+        for path in ['C:resume.txt','file.txt:other.txt','../resume.txt']:
+            with self.assertRaisesRegex(ValueError,'relative'):
+                load(path)
+
     def test_word(self):
         doc=Document()
         doc.add_paragraph('Education')
