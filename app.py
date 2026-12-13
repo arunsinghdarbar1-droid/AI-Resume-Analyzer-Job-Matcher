@@ -1,4 +1,5 @@
 """RoleLens: a loopback-only, stateless job matching service."""
+from services import service
 import base64
 import json
 import re
@@ -119,25 +120,30 @@ def extract(name, encoded):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        # OAuth callback query parameters must never enter request logs.
+        pass
+
     def reply(self, content, mime="application/json", status=200):
         self.send_response(status)
         self.send_header("Content-Type", mime)
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
         self.wfile.write(content)
 
     def do_GET(self):
-        if self.path in ("/workspace.js", "/workspace.css"):
+        if self.path in ("/workspace.js", "/workspace.css", "/studio.js"):
             kind = "text/javascript" if self.path.endswith(".js") else "text/css"
             self.reply(Path(__file__).with_name(self.path[1:]).read_bytes(), kind + "; charset=utf-8")
             return
-        if self.path != "/":
+        if self.path.split("?", 1)[0] != "/":
             return self.send_error(404)
         self.reply(Path(__file__).with_name("index.html").read_bytes(), "text/html; charset=utf-8")
 
     def do_POST(self):
-        if (self.path not in ("/match", "/extract") or self.headers.get("Host") != "127.0.0.1:8765"
+        if (self.path not in ("/match", "/extract", "/jobs", "/ocr", "/coach", "/config") or self.headers.get("Host") != "127.0.0.1:8765"
                 or self.headers.get("Origin") != "http://127.0.0.1:8765"
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
@@ -149,6 +155,14 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/extract":
                 text = extract(payload["name"], payload["file"])
                 self.reply(json.dumps({"text": text}).encode())
+                return
+            if self.path != "/match":
+                try:
+                    result = service(self.path, payload)
+                except Exception:
+                    self.reply(b'{"error":"Service unavailable"}', status=503)
+                    return
+                self.reply(json.dumps(result).encode())
                 return
             resume = payload["resume"]
             if payload.get("file"):

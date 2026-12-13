@@ -45,3 +45,18 @@ Run `python -m unittest test_ranking -v` for the API. The Chrome suite above run
 | Custom postings | 1/4 | 4/4 |
 
 The comparison uses Python and the browser ranking functions run in Node. The fixes cover Python3, ReactJS and K8s aliases, dotted framework names and specific phrases like “go-live” and “the rest of”. Unseen phrases can still be ambiguous. These targeted tests measure regression coverage only. They cannot predict real hiring outcomes.
+
+## Career Studio
+
+Save a profile, then open Studio. Pick a target, generate an editable resume and print to PDF. Practice four interview prompts with rule-based structural feedback, get quick tips, or draft a referral request. Nothing is sent automatically. Drafts are temporary. The portable HTML supports these offline tools.
+
+### Optional Windows services
+
+Extract the complete folder. Start.bat installs requirements in a virtual environment. Open http://127.0.0.1:8765 if the browser opens before setup finishes. Use trusted inputs. The single-user server can pause during OCR or AI processing.
+
+- Openings use a Greenhouse board slug. Fetch retrieves up to 500 postings from the public API. Filter by title or location. The first 50 filtered entries are ranked and up to 10 shown. Open the original posting to verify eligibility and availability. No scraping or automated applications.
+- For scanned PDFs install Tesseract with English data and put tesseract.exe on PATH or set TESSERACT_CMD to its absolute path. Restart the launcher. Choose Scanned PDF on Profile. Use up to five pages under 3 MB. Review recognition errors.
+- For local AI install Ollama and run `ollama pull llama3.2:1b`. Keep Ollama running on its default loopback endpoint. ROLELENS_MODEL selects another installed local model. Ask local AI sends your question, role and skill labels to that endpoint. To request a rewrite, build the draft first and ask about your resume. Sharing the draft requires a separate confirmation. Review all generated suggestions.
+- Google sign-in and cloud storage are optional. In a dedicated Supabase project run cloud.sql once, enable Google as an Auth provider and configure its OAuth credentials in Supabase. Register the Supabase callback URL in Google and allow http://127.0.0.1:8765/ in Supabase Auth redirects. Set SUPABASE_URL (https://PROJECT.supabase.co without a trailing slash) and SUPABASE_PUBLISHABLE_KEY (sb_publishable_ prefix) in your local environment before launching. Never use a private key. Google verifies identity for cloud access. A separate vault password encrypts data locally. Use Studio to manually replace the cloud backup. Restore on Google login in a fresh browser with the same password. Backups include all saved resume data and applications. Deleting a local profile leaves cloud data intact. Remove the corresponding row in Supabase to delete the backup. Tokens are in memory until reload or expiry.
+
+External services require separate setup and availability. Local accounts remain usable independently. Use synthetic data when testing.

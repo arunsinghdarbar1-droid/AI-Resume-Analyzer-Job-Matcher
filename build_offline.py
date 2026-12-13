@@ -6,6 +6,7 @@ import sys
 root = Path(sys.argv[1] if len(sys.argv)>1 else "node_modules/pdfjs-dist")
 source = Path("index.html").read_text(encoding="utf-8")
 for filename, marker, tag in [
+    ("studio.js", '<script src="studio.js"></script>', "script"),
     ("workspace.js", '<script src="workspace.js"></script>', "script"),
     ("workspace.css", '<link rel="stylesheet" href="workspace.css">', "style"),
 ]:

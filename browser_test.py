@@ -93,6 +93,36 @@ def check(browser, url):
     page.wait_for_selector('article')
     assert page.locator('article').count()==12
     assert page.locator('article h2').first.inner_text()=='Data Analyst'
+    page.click('#studioNav')
+    page.click('#compose')
+    assert 'Demo User' in page.input_value('#draft')
+    page.fill('#answer', 'I built a dashboard')
+    page.click('#review')
+    assert 'outcome' in page.inner_text('#feedback')
+    page.click('#nextQ')
+    assert '2 / 4' in page.inner_text('#prompt')
+    page.fill('#employer', 'Example')
+    page.click('#referral')
+    assert 'Example' in page.input_value('#letter')
+    page.fill('#ask', 'interview')
+    page.click('#guide')
+    assert 'situation' in page.inner_text('#chatLog')
+    page.set_viewport_size({'width': 360, 'height': 800})
+    assert page.evaluate('document.body.scrollWidth') <= 360
+    if url.startswith('http'):
+        page.route('**/jobs', lambda route: route.fulfill(json=[
+            dict(title='Analyst', location='Remote', url='https://example.org', text='SQL Excel')]))
+        page.click('#fetchJobs')
+        page.wait_for_selector('#liveRows strong')
+        page.click('#liveRows button:has-text("Analyze")')
+        assert page.input_value('#focusRole') == 'Your job description'
+    else:
+        assert page.is_disabled('#fetchJobs')
+    page.click('#jobsNav')
+    page.fill('#custom','')
+    page.click('#compare')
+    page.set_viewport_size({'width':1280,'height':800})
+    print('Studio checks passed')
     page.click('article:first-child button')
     page.wait_for_selector('article:first-child button:has-text("Saved")')
     page.fill('#custom','Python and Docker')

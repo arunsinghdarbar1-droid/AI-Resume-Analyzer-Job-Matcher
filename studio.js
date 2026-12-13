@@ -1,0 +1,185 @@
+'use strict';
+const serverMode=location.origin==='http://127.0.0.1:8765';
+async function post(path,data={}){
+ const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(!response.ok)throw Error();
+ return response.json();
+}
+$('edition').textContent=serverMode?'Use saved details to prepare for an opening.':'Portable edition · Start.bat unlocks live boards, local AI, OCR and configured cloud accounts.';
+for(const id of ['fetchJobs','ai','jobFilter','board'])$(id).disabled=!serverMode;
+$('scanLabel').hidden=!serverMode;
+$('scan').onchange=async()=>{
+ const f=$('scan').files[0];
+ if(!f||importing)return;
+ $('scan').value='';
+ if(f.size>3000000){$('alert').textContent='Choose a PDF under 3 MB.';return}
+ importing=true;$('match').disabled=true;$('alert').textContent='Reading scanned pages locally…';
+ try{fillProfile(await post('/ocr',{file:pack(new Uint8Array(await f.arrayBuffer()))}))}
+ catch{$('alert').textContent='Check Tesseract English installation and use a clear PDF of 1–5 pages.'}
+ finally{importing=false;$('match').disabled=false}
+};
+let round=0,live=[],liveBoard='';
+const target=()=>roleByTitle($('aim').value);
+function openStudio(){
+ matches=rank(source(),$('custom').value);
+ const names=matches.map(r=>r.title);
+ options($('aim'),names,names.includes($('aim').value)?$('aim').value:names[0]);
+ resetPractice();
+ if(live.length)showJobs();
+ $('backupCloud').disabled=guest||!cloud||cloud.account!==account;
+}
+function resetPractice(){
+ round=0;$('paper').hidden=true;$('letter').value='';question();
+}
+$('aim').onchange=resetPractice;
+function question(){
+ const r=target(),skill=r.matched[0]||'your strongest skill';
+ const prompts=['Describe a project where you used '+skill+'. What changed?',
+ 'How would you test the quality of your work for this role?',
+ 'Explain a trade-off involving '+(r.missing[0]||skill)+'.',
+ 'Tell me about a setback. What did you change and how did you measure success?'];
+ $('prompt').textContent=(round+1)+' / 4 · '+prompts[round];
+ $('answer').value='';$('feedback').textContent='';
+}
+$('nextQ').onclick=()=>{round=(round+1)%4;question()};
+$('review').onclick=()=>{
+ const a=$('answer').value.trim(),tips=[];
+ if(a.split(/\s+/).length<20)tips.push('Add the situation and your responsibility.');
+ if(!/\bI\s+\w+/i.test(a))tips.push('Describe your own action.');
+ if(!/\d|result|improved|reduced|learned/i.test(a))tips.push('Explain the outcome with evidence.');
+ $('feedback').textContent=tips.join(' ')||'Action and outcome cues found. Check accuracy and rehearse aloud.';
+};
+function tipsFor(q,r){
+ if(/interview/i.test(q))return $('prompt').textContent+' Use situation, task, action and result.';
+ if(/resume|bullet/i.test(q))return coaching().join(' ');
+ return plan(r).join(' ');
+}
+async function askCoach(ai){
+ const q=$('ask').value.trim(),r=target();
+ if(!q)return notice('Enter a question.');
+ const log=$('chatLog');
+ add(log,'p',q);$('ask').value='';
+ const reply=add(log,'p','Thinking…');
+ $('ai').disabled=true;
+ try{
+  const context=[r.title,'Matched '+r.matched.join(', '),'Gaps '+r.missing.join(', ')].join('\n');
+  let message=ai?await post('/coach',{prompt:context+'\n'+q}):tipsFor(q,r);
+  if(ai&&/resume|draft/i.test(q)&&$('draft').value&&confirm('Send the editable draft to local Ollama for a rewrite?')){
+   message=await post('/coach',{prompt:'Rewrite this resume concisely. Keep all facts unchanged. '+q+'\n'+$('draft').value});
+  }
+  reply.textContent=message;
+ }catch{reply.textContent='Ollama unavailable. Quick tips · '+tipsFor(q,r)}
+ finally{$('ai').disabled=!serverMode;log.scrollTop=log.scrollHeight}
+}
+$('ai').onclick=()=>askCoach(true);
+$('guide').onclick=()=>askCoach(false);
+$('compose').onclick=()=>{
+ const r=target();
+ const lines=[profile.name,profile.headline,[profile.city,profile.email,profile.phone].filter(Boolean).join(' · '),
+ [profile.linkedin,profile.github,profile.portfolio].filter(Boolean).join(' | ')];
+ if(r.title!==customTitle)lines.push('Target role · '+r.title);
+ for(const k of ['summary','skills','experience','projects','education','certifications','languages']){
+  if(profile[k])lines.push('\n'+k.toUpperCase(),profile[k]);
+ }
+ $('draft').value=lines.filter(Boolean).join('\n');$('paper').hidden=false;
+};
+$('printDraft').onclick=()=>{
+ const w=window.open('','_blank');
+ if(!w)return notice('Allow popups for print preview.');
+ w.opener=null;w.document.title='Resume';
+ const paper=add(w.document.body,'main',$('draft').value);
+ paper.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:11pt/1.55 Arial;color:#17243b;margin:6%';
+ add(w.document.head,'style','main::first-line{font-size:22pt;font-weight:bold}');
+ w.print();
+};
+$('referral').onclick=()=>{
+ const r=target(),company=$('employer').value.trim(),name=$('contact').value.trim();
+ const role=r.title===customTitle?(profile.target||'the advertised role'):r.title;
+ $('letter').value='Hi '+(name||'there')+',\n\nI’m interested in '+role+(company?' at '+company:'')+'. '+
+ (r.matched.length?'My background includes '+r.matched.slice(0,3).join(', ')+'. ':'')+
+ 'Would you be comfortable reviewing my resume and considering a referral if the fit looks right?\n\nThanks,\n'+profile.name;
+};
+$('fetchJobs').onclick=async()=>{
+ const board=$('board').value.trim();
+ $('fetchJobs').disabled=true;$('jobStatus').textContent='Fetching postings…';$('liveRows').replaceChildren();live=[];
+ try{
+  live=await post('/jobs',{board});liveBoard=board;showJobs();
+ }catch{$('jobStatus').textContent='Board unavailable. Check the slug or paste a posting under Jobs.'}
+ finally{$('fetchJobs').disabled=false}
+};
+$('jobFilter').oninput=showJobs;
+function showJobs(){
+ const q=$('jobFilter').value.trim().toLowerCase(),root=$('liveRows');
+ root.replaceChildren();
+ const rows=live.filter(j=>(j.title+' '+j.location).toLowerCase().includes(q)).slice(0,50);
+ const resume=source();
+ const results=rows.map(j=>{
+  const body=j.title+'\n'+j.text;
+  return {j,body,r:rank(resume,body).find(r=>r.title===customTitle)};
+ }).sort((a,b)=>b.r.score-a.r.score);
+ $('jobStatus').textContent=liveBoard+' · '+live.length+' fetched. Top 10 of first '+rows.length+' filtered postings. Verify location and availability.';
+ for(const {j,body,r} of results.slice(0,10)){
+  const card=add(root,'div','','line-item');
+  add(card,'strong',j.title+' · '+r.score+'%');add(card,'p',j.location);
+  const link=add(card,'a','View posting ↗');link.href=j.url;link.target='_blank';link.rel='noopener noreferrer';
+  add(card,'button','Analyze').onclick=()=>{$('custom').value=body;focusTitle=customTitle;navigate('lab')};
+  add(card,'button','Track').onclick=()=>{navigate('track');editEntry({company:liveBoard,position:j.title,listingUrl:j.url,listingBody:body})};
+ }
+}
+
+// Optional Google identity via Supabase PKCE. The vault still needs its local password.
+let cloud=null;
+async function connectCloud(){
+ const [base,publicKey]=await post('/config');
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base)||!publicKey.startsWith('sb_publishable_'))return;
+ const status=$('cloudStatus');
+ $('google').hidden=false;
+ $('google').onclick=async()=>{
+  const encodeURL=a=>pack(a).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  const verifier=encodeURL(random(48));
+  sessionStorage.setItem('rl-verifier',verifier);
+  const challenge=encodeURL(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(verifier))));
+  location.assign(base+'/auth/v1/authorize?'+new URLSearchParams({provider:'google',redirect_to:location.origin+'/',code_challenge:challenge,code_challenge_method:'s256'}));
+ };
+ const code=new URLSearchParams(location.search).get('code');
+ if(!code)return;
+ history.replaceState(null,'','/');
+ const verifier=sessionStorage.getItem('rl-verifier');sessionStorage.removeItem('rl-verifier');
+ if(!verifier)throw Error();
+ const headers={apikey:publicKey,'Content-Type':'application/json'};
+ const res=await fetch(base+'/auth/v1/token?grant_type=pkce',{method:'POST',headers,body:JSON.stringify({auth_code:code,code_verifier:verifier})});
+ if(!res.ok)throw Error();
+ const {user,access_token}=await res.json();
+ if(!user.email_confirmed_at||!user.email||!access_token)throw Error();
+ headers.Authorization='Bearer '+access_token;
+ const email=user.email.toLowerCase();
+ const id='rolelens-v2-'+pack(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(email))));
+ const url=base+'/rest/v1/rolelens_vaults';
+ cloud={account:id};
+ $('user').value=email;
+ $('syncInfo').textContent='Google connected. Backup replaces your previous encrypted cloud copy. Local deletion does not remove backups.';
+ $('backupCloud').onclick=async()=>{
+  if(guest||account!==id||!confirm('Replace cloud backup with this saved encrypted profile?'))return;
+  try{
+   await queue;
+   const vault=JSON.parse(localStorage.getItem(id));
+   if(!vault?.data)throw Error();
+   const response=await fetch(url,{method:'POST',headers:{...headers,Prefer:'resolution=merge-duplicates'},body:JSON.stringify({owner:user.id,vault})});
+   if(!response.ok)throw Error();
+   notice('Encrypted backup saved.');
+  }catch{notice('Backup failed. Check setup or sign in with Google again.')}
+ };
+ if(!localStorage.getItem(id)){
+  const response=await fetch(url+'?select=vault&owner=eq.'+encodeURIComponent(user.id),{headers});
+  if(!response.ok)throw Error();
+  const [row]=await response.json();
+  if(row?.vault?.data&&confirm('Restore this Google account’s encrypted backup to this browser?')){
+   localStorage.setItem(id,JSON.stringify(row.vault));
+  }
+ }
+ const exists=!!localStorage.getItem(id);
+ if(signup===exists)$('toggle').click();
+ $('person').value=user.user_metadata?.full_name||'';
+ status.textContent=exists?'Google verified. Enter your vault password.':'Google verified. Create a local vault password.';
+};
+if(serverMode)connectCloud().catch(()=>{$('cloudStatus').textContent='Cloud connection failed. Local sign-in is available.'});
