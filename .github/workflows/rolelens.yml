@@ -39,5 +39,5 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r agent_skills/rolelens-free/requirements.txt PyYAML reportlab
-      - run: python -m unittest test_agent -v
+      - run: python -m unittest test_agent test_evidence -v
       - run: python tools/build_skill_packages.py

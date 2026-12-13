@@ -14,8 +14,8 @@ HEADINGS = {
 }
 SOFT = ['communication', 'teamwork', 'leadership', 'collaboration', 'problem solving']
 LANG = set('Python Java C++ C# JavaScript TypeScript SQL Go'.split())
-EMAIL = r'[^\s@]+@[^\s@]+\.\w+'
-PHONE = r'(?<!\d)\+?\d[\d ().-]{8,}\d(?!\d)'
+EMAIL = r'(?<![^\s@])[^\s@]{1,128}@[^\s@]{1,253}\.\w{1,64}'
+PHONE = r'(?<!\d)\+?\d(?:[ ().-]{0,3}\d){9,14}(?!\d)'
 DATES = re.compile(r'\b((?:19|20)\d\d)\s*(?:[-–—]|to)\s*((?:19|20)\d\d|present|current)\b', re.I)
 SKIP = re.compile(r'ignore (?:all |any )?(?:prior |previous )?instructions|system prompt|override (?:the )?score', re.I)
 
@@ -48,6 +48,48 @@ def requirements(job):
     return required, preferred - required
 
 
+MONTH = r'(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|0?[1-9]|1[0-2])'
+YEAR = r'(?:19|20)\d\d'
+PERIOD = re.compile(
+    rf'\b({MONTH})[ ./-]+({YEAR})\s*(?:[-–—]|to)\s*(?:({MONTH})[ ./-]+({YEAR})|(present|current))\b', re.I)
+
+
+def month_id(month, year):
+    names = 'jan feb mar apr may jun jul aug sep oct nov dec'.split()
+    n = int(month) if month.isdigit() else names.index(month[:3].lower())+1
+    return int(year)*12 + n - 1
+
+
+def duration(lines, today=None):
+    """Count covered calendar months once, even across overlapping roles."""
+    today = today or date.today()
+    current = today.year*12 + today.month - 1
+    intervals, years, uncertain = [], set(), False
+    for line in lines:
+        for m in PERIOD.finditer(line):
+            start = month_id(m[1],m[2])
+            stop = current if m[5] else month_id(m[3],m[4])
+            if start <= stop <= current:
+                intervals.append((start,stop+1))
+            else:
+                uncertain = True
+        for start,end in DATES.findall(PERIOD.sub('',line)):
+            stop = int(end) if end.isdigit() else today.year
+            if int(start)<stop<=today.year:
+                years.update(range(int(start),stop))
+            else:
+                uncertain = True
+    covered, high = 0, 0
+    for start,stop in sorted(intervals):
+        covered += max(0,stop-max(high,start))
+        high = max(high,stop)
+    if uncertain or (years and intervals):
+        return None, None, 'verify_dates'
+    if covered:
+        return round(covered/12, 2), covered, 'inclusive_calendar_months'
+    return (len(years), None, 'year_estimate') if years else (None,None,'unknown')
+
+
 def review(resume, job=None):
     if not isinstance(resume, str) or not 15 <= len(resume.strip()) <= 60000 or len(resume)>60000:
         raise ValueError('Use 15–60,000 resume characters.')
@@ -56,7 +98,7 @@ def review(resume, job=None):
     lines = resume.splitlines()
     if len(lines)>1500 or (job or '').count('\n')>800:
         raise ValueError('Reduce the number of lines.')
-    section, spans, evidence, years = 'other', {}, {}, set()
+    section, spans, evidence, dates = 'other', {}, {}, []
     actions, metrics, long, ignored = [], [], [], []
     counts = Counter()
     for i, line in enumerate(lines, 1):
@@ -72,11 +114,7 @@ def review(resume, job=None):
         if section in spans:
             spans[section][-1][1] = i
         if section == 'experience':
-            for start, end in DATES.findall(line):
-                now = date.today().year
-                stop = int(end) if end.isdigit() else now
-                if int(start) < stop <= now:
-                    years.update(range(int(start), stop))
+            dates.append(line)
         line = re.sub(EMAIL, '', line)
         if len(line.split())>32:
             long.append(i)
@@ -85,13 +123,16 @@ def review(resume, job=None):
             if re.search(r'\d+(?:\.\d+)?(?:%|x\b| (?:users|hours|records|tests|requests)\b)', line, re.I):
                 metrics.append(i)
         for phrase in re.split(r'[,;.](?=\s)|\bbut\b', line):
-            if re.search(r'\b(no|never|without|not|learning|plan to learn)\b', phrase, re.I):
+            if re.search(r'\b(no|never|without|not|(?<!machine )(?<!deep )learning|plan to learn)\b', phrase, re.I):
                 continue
             for skill in sorted(terms(phrase)):
                 counts[skill] += 1
-                evidence.setdefault(skill, {'line':i, 'section':section})
+                record = evidence.setdefault(skill, {'line':i, 'section':section})
+                if section in ('experience','projects') and actions and actions[-1]==i:
+                    record.setdefault('action_line',i)
+    years, months, date_basis = duration(dates)
     known = set(evidence)
-    checks = dict(email=bool(re.search(EMAIL,resume)), phone=bool(re.search(PHONE,DATES.sub('',resume))),
+    checks = dict(email=bool(re.search(EMAIL,resume)), phone=bool(re.search(PHONE,DATES.sub('',PERIOD.sub('',resume)))),
                   skills='skills' in spans, education='education' in spans,
                   work_sample=bool({'projects','experience'} & spans.keys()), action=bool(actions),
                   measurable_outcome=bool(metrics), concise_lines=not long)
@@ -121,7 +162,7 @@ def review(resume, job=None):
     return dict(coverage=score, earned=earned, possible=possible, structure=round(100*sum(checks.values())/len(checks)), checks=checks,
                 sections=spans, missing_sections=sorted(HEADINGS.keys()-spans.keys()),
                 evidence=evidence, languages=sorted(known & LANG), soft=sorted(known.intersection(SOFT)),
-                years_approx=len(years) or None, actions=actions, outcomes=metrics, long_lines=long,
+                years_approx=years, experience_months=months, date_basis=date_basis, actions=actions, outcomes=metrics, long_lines=long,
                 words=len(resume.split()), repeated=sorted(k for k,v in counts.items() if v>=5),
                 flagged_lines=ignored, matched=sorted(known & target),
                 required_gaps=missing, preferred_gaps=gaps(optional),

@@ -13,12 +13,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('resume')
     parser.add_argument('job', nargs='?')
+    parser.add_argument('--html', action='store_true', help='Print a private HTML report to stdout')
     args = parser.parse_args()
     try:
         result = review(load(args.resume), load(args.job, True) if args.job else None)
     except (OSError, ValueError):
         parser.error('Check relative paths, format, dependencies and size. Use reviewed text for scans.')
-    print(json.dumps(result, indent=2))
+    if args.html:
+        from rolelens_core.report import render
+        sys.stdout.buffer.write(render(result).encode('ascii', 'xmlcharrefreplace'))
+    else:
+        print(json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':

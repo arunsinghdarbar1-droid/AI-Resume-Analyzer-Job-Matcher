@@ -7,7 +7,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ['SKILL.md','README.md','requirements.txt','scripts/analyze.py',
          'references/job.txt','references/resume.txt']
-CORE = ['rolelens_core/'+p+'.py' for p in ['__init__','parser','skills','review']]+['LICENSE']
+CORE = ['rolelens_core/'+p+'.py' for p in ['__init__','parser','skills','review','report']]+['LICENSE']
 
 
 def validate(path, edition):
@@ -26,7 +26,7 @@ def validate(path, edition):
 
 def build(folder, edition, dest):
     dest.mkdir(exist_ok=True,parents=True)
-    path = dest/f'RoleLens-{edition}-v1.0.1.zip'
+    path = dest/f'RoleLens-{edition}-v1.1.0.zip'
     with ZipFile(path,'w',ZIP_DEFLATED) as z:
         for name in CORE:
             z.write(ROOT/name,name)
