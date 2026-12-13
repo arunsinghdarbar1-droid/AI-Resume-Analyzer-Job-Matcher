@@ -118,9 +118,9 @@ const roles={"Data Analyst": "Analyze trends and build dashboards using SQL, Pyt
 
 // Same contextual patterns as app.py. Evidence uses this dictionary too.
 Object.assign(patterns, {
-  "Go": "(?<![\\w+#])(?:golang|Go(?!-live\\b|\\s+(?:live|to|through|ahead|back|into|beyond)\\b))(?![\\w+#])",
+  "Go": "(?<![\\w+#])(?:golang|Go(?!-live\\b|\\s+(?:live|to\\s+(?:checkout|market|the)|through|ahead|back|into|beyond)\\b))(?![\\w+#])",
   "REST": "(?<![\\w+#])(?:REST(?!\\s+of\\b))(?![\\w+#])",
-  "React": "(?<![\\w+#])(?:React(?:\\.?js)?(?!\\s+to\\b))(?![\\w+#])",
+  "React": "(?<![\\w+#])(?:React(?:\\.?js)?(?!\\s+to\\s+(?:alerts|changes|feedback|events)\\b))(?![\\w+#])",
   "JavaScript": "(?<![\\w+#])(?:JavaScript|(?<!\\.)JS)(?![\\w+#])",
   "Python": "(?<![\\w+#])(?:Python(?:3(?:\\.\\d+)?)?)(?![\\w+#])",
   "Kubernetes": "(?<![\\w+#])(?:Kubernetes|K8s)(?![\\w+#])"

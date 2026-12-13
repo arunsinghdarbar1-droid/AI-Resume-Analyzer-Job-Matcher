@@ -25,6 +25,7 @@ TERMS = [
     ("Organized the go-live and supported the rest of the team.", []),
     ("Helped customers go to checkout and react to alerts.", []),
     ("Built Node.js services and Next.js pages", ["Node.js", "Next.js"]),
+    ("Used React to build dashboards and Go to build services.", ["React", "Go"]),
     ("React.js and JS", ["React", "JavaScript"]),
     ("Python3 / ReactJS / K8s", ["Python", "React", "Kubernetes"]),
     ("JavaScript NoSQL GitHub C++ C#", ["JavaScript", "C++", "C#"]),

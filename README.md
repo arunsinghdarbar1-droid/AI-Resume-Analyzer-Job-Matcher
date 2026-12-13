@@ -41,7 +41,7 @@ Run `python -m unittest test_ranking -v` for the API. The Chrome suite above run
 | Cases passing | Baseline b92b271 | Updated |
 | --- | ---: | ---: |
 | First choice, API / browser | 6/6 and 12/12 | 6/6 and 12/12 |
-| Skill sets | 4/8 | 8/8 |
+| Skill sets | 5/9 | 9/9 |
 | Custom postings | 1/4 | 4/4 |
 
 The comparison uses Python and the browser ranking functions run in Node. The fixes cover Python3, ReactJS and K8s aliases, dotted framework names and specific phrases like “go-live” and “the rest of”. Unseen phrases can still be ambiguous. These targeted tests measure regression coverage only. They cannot predict real hiring outcomes.

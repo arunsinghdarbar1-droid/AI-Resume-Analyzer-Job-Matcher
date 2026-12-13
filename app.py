@@ -31,9 +31,9 @@ ALIASES = {"scikit-learn": ["sklearn", "scikit learn"], "Power BI": ["powerbi"],
 
 # Keep these expressions in sync with the browser matcher.
 CONTEXT = {
-    "Go": "golang|Go(?!-live\\b|\\s+(?:live|to|through|ahead|back|into|beyond)\\b)",
+    "Go": "golang|Go(?!-live\\b|\\s+(?:live|to\\s+(?:checkout|market|the)|through|ahead|back|into|beyond)\\b)",
     "REST": "REST(?!\\s+of\\b)",
-    "React": "React(?:\\.?js)?(?!\\s+to\\b)",
+    "React": "React(?:\\.?js)?(?!\\s+to\\s+(?:alerts|changes|feedback|events)\\b)",
     "JavaScript": "JavaScript|(?<!\\.)JS",
     "Python": "Python(?:3(?:\\.\\d+)?)?",
     "Kubernetes": "Kubernetes|K8s"
