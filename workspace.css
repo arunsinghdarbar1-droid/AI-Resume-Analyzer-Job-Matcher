@@ -92,7 +92,7 @@ button.danger { color:#a1353c; background:#fff3f2 }
 @media(max-width:660px){
  nav { justify-content:center!important; gap:8px!important }
  nav .flex { justify-content:center; gap:3px; width:100% }
- nav button { font-size:13px; padding:8px }
+ nav button { min-height:44px; font-size:13px; padding:8px }
  #jobView aside { display:block }
  .sheet { grid-template-columns:1fr }
  .sheet>div+div { border-left:0; border-top:1px solid #dce4f3; padding:14px 0 0 }
