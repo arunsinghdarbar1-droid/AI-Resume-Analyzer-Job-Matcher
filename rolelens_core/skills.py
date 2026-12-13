@@ -44,4 +44,3 @@ def evidence(resume, terms):
         remaining -= hits
     return positions
 
-

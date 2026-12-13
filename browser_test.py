@@ -94,6 +94,11 @@ def check(browser, url):
     assert page.locator('article').count()==12
     assert page.locator('article h2').first.inner_text()=='Data Analyst'
     page.click('#studioNav')
+    page.click("#auditResume")
+    page.wait_for_selector("#auditResult progress")
+    page.click("#theme")
+    assert page.get_attribute("#theme","aria-pressed")=="true"
+    page.click("#theme")
     page.click('#compose')
     assert 'Demo User' in page.input_value('#draft')
     page.fill('#answer', 'I built a dashboard')
@@ -225,7 +230,7 @@ if __name__ == "__main__":
             except OSError:
                 sleep(.5)
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"))
+            browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
             check(browser,url)
             check(browser,Path("RoleLens-Pro.html").resolve().as_uri())
             browser.close()
