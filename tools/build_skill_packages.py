@@ -27,7 +27,7 @@ def validate(path, edition):
 
 def build(folder, edition, dest):
     dest.mkdir(exist_ok=True,parents=True)
-    path = dest/f'RoleLens-{edition}-v1.4.4.zip'
+    path = dest/f'RoleLens-{edition}-v1.4.5.zip'
     with TemporaryDirectory(dir=dest) as temp:
         staged = Path(temp)/'candidate.zip'
         with ZipFile(staged,'w',ZIP_DEFLATED) as z:

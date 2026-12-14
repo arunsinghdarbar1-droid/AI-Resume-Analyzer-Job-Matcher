@@ -103,6 +103,21 @@ class EvidenceTests(unittest.TestCase):
         for skill in ('Python','SQL'):
             self.assertEqual(result['evidence'][skill]['action_line'],2)
 
+    def test_formatted_headings(self):
+        for label in ('## Education', 'EDUCATION —', '**Education**', '• Academic Details',
+                      'Educational Background','Educational Details','Academic History'):
+            with self.subTest(label=label):
+                r=review('## Work History\nJan 2024 - Mar 2024\n'+label+
+                         '\nB.Tech Jan 2020 - Dec 2023\n**Skills**: Python')
+                self.assertEqual(r['experience_months'],3)
+                self.assertEqual(r['sections']['education'],[[3,4]])
+                self.assertEqual(r['evidence']['Python']['section'],'skills')
+
+    def test_heading_not_substring(self):
+        r=review('Employment History\nBuilt education reports\nJan 2024 - Mar 2024')
+        self.assertNotIn('education',r['sections'])
+        self.assertEqual(r['experience_months'],3)
+
     def test_current(self):
         self.assertEqual(duration(['Sept 2024 - Present'], date(2025,1,1))[:2],(.42,5))
 

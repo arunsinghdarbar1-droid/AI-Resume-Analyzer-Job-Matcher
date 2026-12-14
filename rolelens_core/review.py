@@ -5,8 +5,8 @@ from datetime import date
 from .skills import skills
 
 HEADINGS = {
-    'education': 'education|academic background|qualifications|academic qualifications|educational qualifications|education history|academics',
-    'experience': 'experience|work experience|employment|professional experience|internships',
+    'education': 'education|academic background|qualifications|academic qualifications|educational qualifications|education history|academics|academic details|educational background|educational details|academic history',
+    'experience': 'experience|work experience|work history|employment history|employment|professional experience|internships',
     'projects': 'projects|personal projects|academic projects',
     'certifications': 'certifications|certificates',
     'skills': 'skills|technical skills|core competencies|soft skills',
@@ -185,7 +185,7 @@ def review(resume, job=None):
             ignored.append(i)
             continue
         label, sep, rest = line.partition(':')
-        key = next((k for k,v in HEADINGS.items() if label.strip().lower() in v.split('|')), None)
+        key = next((k for k,v in HEADINGS.items() if label.strip().strip(' #*•–—-\t').lower() in v.split('|')), None)
         if key:
             section = key
             spans.setdefault(key, []).append([i,i])

@@ -6,7 +6,7 @@ import ast
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.4.4'
+VERSION = '1.4.5'
 # Use a fixed release stamp, independent of local time and OS.
 ARCHIVE_STAMP = (2026, 12, 14, 6, 30, 0)
 INPUT = '''
@@ -55,6 +55,12 @@ def free_files():
     files['LICENSE'] = (ROOT/'LICENSE').read_text(encoding='utf-8')
     files['scripts/analyze.py'] = '\n'.join([source('skills'),source('parser'),
                 source('review').replace('from .skills import skills',''),INPUT])
+    # Keep the single-file analyzer within the host size limit.
+    script = files['scripts/analyze.py']
+    compact = '\n'.join(line for line in script.splitlines() if not line.lstrip().startswith('#'))
+    if ast.dump(ast.parse(script)) != ast.dump(ast.parse(compact)):
+        raise ValueError('Standalone analyzer changed during packaging')
+    files['scripts/analyze.py'] = compact
     files['scripts/print_review.py'] = source('report')+PRINT
     text=files['SKILL.md'].split('Use --html')[0].strip()
     text=text[:text.index('1. If scripts')] + """1. Use the supplied standalone scripts/analyze.py exactly as received. Run Python 3.10+ with the user's authorized input folder as working directory. Pass the relative resume path and optionally one relative job TXT path as separate arguments, never via shell interpolation. Example arguments for a prepared synthetic folder are resume.txt and job.txt. Only use user-approved inputs. Do not assume reference files exist on disk. If script access or parsing is unavailable request redacted text and clearly label any manual review. Do not install dependencies without permission.
