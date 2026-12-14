@@ -113,3 +113,80 @@ class TemporaryScripts(TestCase):
             package({**free_files(),key:'sample'}, path, 'rolelens-free')
             with ZipFile(path) as archive:
                 self.assertEqual(archive.read(key), b'sample')
+
+
+class PackageSources(TestCase):
+    def setUp(self):
+        import shutil
+        from unittest.mock import patch
+        from tools.build_marketplace import ROOT
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.root = self.base/'नमूना checkout'
+        self.folder = self.root/'agent_skills/rolelens-free'
+        shutil.copytree(ROOT/'agent_skills/rolelens-free', self.folder)
+        shutil.copytree(ROOT/'rolelens_core', self.root/'rolelens_core')
+        shutil.copyfile(ROOT/'LICENSE', self.root/'LICENSE')
+        for module in ('tools.build_marketplace', 'tools.build_skill_packages'):
+            mock_root = patch(module+'.ROOT', self.root)
+            mock_root.start()
+            self.addCleanup(mock_root.stop)
+        self.sample = self.folder/'references/resume.txt'
+        self.out = self.base/'candidate.zip'
+        self.out.write_bytes(b'previous')
+        self.external = self.base/'unrelated.txt'
+        self.external.write_text('synthetic private marker', encoding='utf8')
+
+    def assert_rejected(self):
+        from tools.build_skill_packages import build
+        with self.subTest(builder='market'):
+            with self.assertRaises(ValueError):
+                package(free_files(), self.out, 'rolelens-free')
+            self.assertEqual(self.out.read_bytes(), b'previous')
+        with self.subTest(builder='local'):
+            with self.assertRaises(ValueError):
+                build(self.folder, 'Free', self.base/'output')
+            self.assertFalse(list((self.base/'output').glob('*.zip')))
+
+    def test_hardlinked_example(self):
+        self.sample.unlink()
+        try:
+            self.sample.hardlink_to(self.external)
+        except OSError:
+            self.skipTest('Hard links unavailable')
+        self.assert_rejected()
+
+    def test_symlinked_example(self):
+        self.sample.unlink()
+        try:
+            self.sample.symlink_to(self.external)
+        except OSError:
+            self.skipTest('Symlinks unavailable')
+        self.assert_rejected()
+
+    def test_oversized_example(self):
+        self.sample.write_bytes(b'x' * 500001)
+        self.assert_rejected()
+
+    def test_aggregate_budget(self):
+        self.sample.write_bytes(b'x' * 260000)
+        self.sample.with_name('job.txt').write_bytes(b'y' * 260000)
+        self.assert_rejected()
+
+    def test_unicode_checkout(self):
+        candidate = package(free_files(), self.out, 'rolelens-free')
+        with ZipFile(candidate) as z:
+            self.assertEqual(z.read('references/resume.txt'), self.sample.read_text(encoding='utf8').encode())
+
+    def test_changed_file_before_read(self):
+        from unittest.mock import patch
+        original = Path.open
+
+        def redirected(path, *args, **kwargs):
+            if path == self.sample:
+                return original(self.external, *args, **kwargs)
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, 'open', redirected):
+            self.assert_rejected()

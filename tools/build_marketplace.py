@@ -7,6 +7,11 @@ import re
 import unicodedata
 import yaml
 
+if __package__:
+    from .build_skill_packages import PackageInputs
+else:
+    from build_skill_packages import PackageInputs
+
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = '1.4.5'
 # Use a fixed release stamp, independent of local time and OS.
@@ -46,15 +51,19 @@ if __name__ == '__main__':
 '''
 
 
-def source(name):
-    return (ROOT/'rolelens_core'/f'{name}.py').read_text(encoding='utf-8')
-
-
 def free_files():
-    base = ROOT/'agent_skills/rolelens-free'
-    files = {n:(base/n).read_text(encoding='utf-8') for n in
+    inputs = PackageInputs()
+
+    def read_text(path):
+        raw = inputs.read(ROOT, path)
+        return raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+
+    def source(name):
+        return read_text(f'rolelens_core/{name}.py')
+
+    files = {n: read_text('agent_skills/rolelens-free/' + n) for n in
              ['SKILL.md','requirements.txt','references/job.txt','references/resume.txt']}
-    files['LICENSE'] = (ROOT/'LICENSE').read_text(encoding='utf-8')
+    files['LICENSE'] = read_text('LICENSE')
     files['scripts/analyze.py'] = '\n'.join([source('skills'),source('parser'),
                 source('review').replace('from .skills import skills',''),INPUT])
     # Keep the single-file analyzer within the host size limit.

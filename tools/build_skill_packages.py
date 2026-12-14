@@ -2,6 +2,8 @@
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import argparse
+import os
+import stat
 from tempfile import TemporaryDirectory
 import yaml
 
@@ -9,6 +11,30 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = ['SKILL.md','README.md','requirements.txt','scripts/analyze.py',
          'references/job.txt','references/resume.txt']
 CORE = ['rolelens_core/'+p+'.py' for p in ['__init__','parser','skills','review','report']]+['LICENSE']
+
+
+class PackageInputs:
+    """Share one raw byte budget across the sources of a single build."""
+
+    def __init__(self):
+        self.remaining = 500000
+
+    def read(self, base, name):
+        source = base / name
+        if source.is_symlink() or source.resolve() != base.resolve() / name:
+            raise ValueError('Expected a regular file within the source folder')
+        info = source.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError('Expected a regular package input without links')
+        with source.open('rb') as stream:
+            opened = os.fstat(stream.fileno())
+            if not os.path.samestat(info, opened) or opened.st_nlink != 1:
+                raise ValueError('Package input changed during build')
+            data = stream.read(self.remaining + 1)
+        if len(data) > self.remaining:
+            raise ValueError('Package inputs exceed the size limit')
+        self.remaining -= len(data)
+        return data
 
 
 def validate(path, edition):
@@ -32,17 +58,10 @@ def build(folder, edition, dest):
         staged = Path(temp)/'candidate.zip'
         with ZipFile(staged,'w',ZIP_DEFLATED) as z:
             members = FILES + (['scripts/career.py','PRO-LICENSE.txt'] if edition=='Pro' else [])
-            total = 0
+            inputs = PackageInputs()
             for base, names in ((ROOT, CORE), (folder, members)):
                 for name in names:
-                    source = base/name
-                    if not source.is_file() or source.resolve() != base.resolve()/name:
-                        raise ValueError('Expected a regular file within the source folder')
-                    with source.open('rb') as stream:
-                        data = stream.read(500001-total)
-                    total += len(data)
-                    if total > 500000:
-                        raise ValueError('Package inputs exceed the size limit')
+                    data = inputs.read(base, name)
                     # Only text files are allowlisted. Ignore checkout metadata and CRLF.
                     entry = ZipInfo(name, (2026, 12, 14, 6, 30, 0))
                     entry.create_system = 3
