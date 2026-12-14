@@ -119,6 +119,21 @@ class Agent(unittest.TestCase):
         doc.save(stream)
         self.assertEqual(parse('a.docx',stream.getvalue()),'Education\nProjects\nSQL')
 
+    def test_line_budget(self):
+        for separator in ['\r\n','\n','\r','\u2028']:
+            text=('SQL'+separator)*1500
+            self.assertEqual(parse('ok.txt',text.encode()),text)
+            with self.assertRaises(ValueError):
+                parse('long.txt',(text+'Java').encode())
+
+    def test_word_manual_line_budget(self):
+        doc=Document()
+        doc.add_paragraph('SQL\n'*1500+'Python')
+        stream=BytesIO()
+        doc.save(stream)
+        with self.assertRaises(ValueError):
+            parse('long.docx',stream.getvalue())
+
     def test_archive(self):
         for name,body in [('../cv','a'),('macro.bin','1'),('x.xml','<!ENTITY x>')]:
             stream=BytesIO()

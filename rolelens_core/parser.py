@@ -31,7 +31,7 @@ def bounded_text(parts):
     lines = []
     for part in parts:
         size += len(part) + bool(lines)
-        if size > 60000:
+        if size > 60000 or len(lines)>=1500:
             raise ValueError()
         lines.append(part)
     return '\n'.join(lines)
@@ -72,7 +72,7 @@ def parse(name, data):
                     raise ValueError()
                 for item in items:
                     n = item.filename
-                    if (item.file_size > 8_000_000 or (item.external_attr >> 16) & 0o170000 == 0o120000
+                    if (item.compress_type not in (0,8) or item.orig_filename!=n or item.file_size > 8_000_000 or (item.external_attr >> 16) & 0o170000 == 0o120000
                             or n.lower().startswith(('word/embeddings/', 'word/activex/'))
                             or '..' in n.split('/') or n.startswith('/') or chr(92) in n or ':' in n
                             or n.lower().endswith('.bin') or item.flag_bits & 1):
@@ -87,6 +87,6 @@ def parse(name, data):
             raise ValueError()
     except Exception:
         raise ValueError("Check parser installation and use TXT, DOCX or unlocked PDF up to 20 pages.") from None
-    if not text.strip() or '\x00' in text or len(text) > 60000:
-        raise ValueError("Use searchable text up to 60,000 characters. For scans, paste reviewed OCR text.")
+    if not text.strip() or '\x00' in text or len(text) > 60000 or len(text.splitlines())>1500:
+        raise ValueError("Use searchable text up to 60,000 characters and 1,500 lines. For scans, paste reviewed OCR text.")
     return text

@@ -39,6 +39,23 @@ def check_refusals(page):
                 out.writestr(name,src.read(name))
             out.writestr(extra,b"fixture")
         return data.getvalue()
+    def changed(part,old,new):
+        data=BytesIO()
+        with ZipFile(BytesIO(word.getvalue())) as src, ZipFile(data,'w') as out:
+            for name in src.namelist():
+                body=src.read(name)
+                if name==part:
+                    assert old in body
+                    body=body.replace(old,new,1)
+                out.writestr(name,body)
+        return data.getvalue()
+    # Alter stored text without updating its CRC.
+    corrupt=modified('custom/info.txt')
+    assert b'Demo User' in corrupt
+    multi=Document()
+    multi.add_paragraph('SQL\n'*1500+'Python')
+    stream=BytesIO()
+    multi.save(stream)
     pages=BytesIO()
     c=Canvas(pages)
     for _ in range(21):
@@ -48,6 +65,10 @@ def check_refusals(page):
     for name,data in [
         ('invalid.txt', b'Example User, Python'+bytes([255])),
         ('nul.txt', b'Example User, Python'+bytes([0])),
+        ('lines.txt', b'Python\r\n'*1501),
+        ('breaks-long.docx',stream.getvalue()),
+        ('bad-checksum.docx',corrupt.replace(b'Demo User',b'Test User',1)),
+        ('bad-manifest.docx',changed('[Content_Types].xml',b'wordprocessingml.document.main',b'macroEnabled.main')),
         ('bad.pdf', b'not a valid PDF file'),
         ('long.pdf',pages.getvalue()),
         ('duplicate.docx',modified('word/DOCUMENT.XML')),
@@ -58,7 +79,7 @@ def check_refusals(page):
         page.wait_for_function("!importing && document.querySelector('#alert').innerText.startsWith('Could not')")
         assert page.input_value('#p_name')=='Example Tester'
         assert page.is_enabled('#match')
-    print("Passed seven refused imports and profile preservation")
+    print("Passed eleven refused imports and profile preservation")
 
 
 def check_layouts(page):
