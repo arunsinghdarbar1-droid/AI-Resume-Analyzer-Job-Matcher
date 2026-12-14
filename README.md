@@ -99,3 +99,7 @@ commit;
 ```
 
 To test locally in a clean checkout with Node 24, install the test dependency with `npm install --ignore-scripts --no-save --no-package-lock @electric-sql/pglite@0.6.3` and run `node tools/check_cloud.mjs`. This uses an in-memory PostgreSQL database and two synthetic identities. It checks effective direct grants, backup replacement, isolation and deletion. Hosted OAuth, inherited roles and service configuration still need separate verification.
+
+### Studio draft review
+
+Build a resume from saved fields, edit it, then select **Review changes**. Compare the removed and added lines against the generated draft. Review new skill mentions and numbers yourself. The comparison ignores line order, treats repeated lines separately and cannot verify facts. Confirm this version before using **Print / Save PDF**. Editing again clears the confirmation. Changing the target or leaving Studio clears draft text, comparison and coach history. These edits do not change your saved profile.

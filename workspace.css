@@ -150,3 +150,9 @@ body.night{color-scheme:dark;background:#0d1625;color:#edf3ff;--muted:#c0cce0}
  #studioView .line-item button{margin-right:5px}
  .pipeline h2{font-size:20px}
 }
+
+#draftReview { margin:12px 0; overflow-wrap:anywhere; min-width:0 }
+#draftReview details { margin:10px 0 }
+#draftReview .draft-check { display:flex; gap:10px; align-items:flex-start }
+#draftVerified { width:20px; height:20px; flex:none; margin:2px 0 }
+#draftDiff p { white-space:pre-wrap; margin:5px 0 12px }

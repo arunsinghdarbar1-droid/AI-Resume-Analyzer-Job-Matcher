@@ -86,13 +86,19 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
  <div class="work-grid">
   <div class="stack">
    <section class="box"><h2>Resume builder</h2>
-    <p>Build from saved fields. Review your details before printing or saving a PDF.</p>
+    <p>Build from saved fields. Edits stay in this view only. Changing roles or leaving Studio clears this draft.</p>
     <label>Target role<select id="aim"></select></label>
     <button id="auditResume">Review evidence</button>
     <div id="auditResult" role="status"></div>
     <button id="compose" class="primary">Build resume</button>
     <div id="paper" hidden><label>Editable draft<textarea id="draft" rows="12"></textarea></label>
-    <button id="printDraft">Print / Save PDF</button></div>
+    <button id="checkDraft">Review changes</button>
+    <div id="draftReview" hidden>
+     <div id="draftSummary" role="status" tabindex="-1"></div>
+     <details id="draftDetails"><summary>Compare changed lines</summary><div id="draftDiff"></div></details>
+     <label class="draft-check"><input type="checkbox" id="draftVerified">I checked the facts, dates, skills and contact details in this version.</label>
+    </div>
+    <button id="printDraft" disabled>Print / Save PDF</button></div>
    </section>
    <section class="box"><h2>Mock interview</h2>
     <p id="prompt" aria-live="polite"></p>
@@ -577,6 +583,8 @@ $('profileForm').onsubmit=async e=>{
 };
 function navigate(target){
  if(target!=='profile'&&!profile.skills&&!raw){notice('Add your skills and save your profile first.');return}
+ if(view==='studio'&&target==='studio')return;
+ if(view==='studio')clearDraft();
  view=target;
  $('profileView').hidden=view!=='profile';
  $('jobView').hidden=!['jobs','saved'].includes(view);

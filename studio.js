@@ -52,7 +52,7 @@ function openStudio(){
 }
 function resetPractice(){
  auditVersion++;$("auditResult").replaceChildren();
- $('paper').hidden=true;$('letter').value='';clearPractice();
+ clearDraft();$('letter').value='';clearPractice();
 }
 $('aim').onchange=resetPractice;
 function question(){
@@ -97,7 +97,7 @@ function tipsFor(q,r){
  return plan(r).join(' ');
 }
 async function askCoach(ai){
- const q=$('ask').value.trim(),r=target();
+ const q=$('ask').value.trim(),r=target(),version=draftVersion;
  if(!q)return notice('Enter a question.');
  const log=$('chatLog');
  add(log,'p',q);$('ask').value='';
@@ -106,16 +106,75 @@ async function askCoach(ai){
  try{
   const context=[r.title,'Matched '+r.matched.join(', '),'Gaps '+r.missing.join(', ')].join('\n');
   let message=ai?await post('/coach',{prompt:context+'\n'+q}):tipsFor(q,r);
-  if(ai&&/resume|draft/i.test(q)&&$('draft').value&&confirm('Send the editable draft to local Ollama for a rewrite?')){
+  if(version!==draftVersion||view!=='studio'){reply.remove();return}
+  if(ai&&/resume|draft/i.test(q)&&!$('paper').hidden&&$('draft').value&&confirm('Send the editable draft to local Ollama for a rewrite?')){
    message=await post('/coach',{prompt:'Rewrite this resume concisely. Keep all facts unchanged. '+q+'\n'+$('draft').value});
   }
+  if(version!==draftVersion||view!=='studio'){reply.remove();return}
   reply.textContent=message;
  }catch{reply.textContent='Ollama unavailable. Quick tips · '+tipsFor(q,r)}
  finally{$('ai').disabled=!serverMode;log.scrollTop=log.scrollHeight}
 }
 $('ai').onclick=()=>askCoach(true);
 $('guide').onclick=()=>askCoach(false);
+let originalDraft='',reviewedDraft=null,draftVersion=0;
+function invalidateReview(){
+ draftVersion++;
+ reviewedDraft=null;
+ $('draftVerified').checked=false;
+ $('printDraft').disabled=true;
+ $('draftReview').hidden=true;
+ $('draftDetails').open=false;
+ $('draftSummary').replaceChildren();
+ $('draftDiff').replaceChildren();
+}
+function clearDraft(){
+ invalidateReview();
+ originalDraft=$('draft').value='';
+ $('paper').hidden=true;
+ $('chatLog').replaceChildren();$('ask').value='';
+}
+$('draft').oninput=invalidateReview;
+function draftChanges(before,after){
+ const lines=text=>text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ const difference=(a,b)=>{
+  const counts=new Map();
+  for(const item of b)counts.set(item,(counts.get(item)||0)+1);
+  return a.filter(item=>{
+   if(!counts.get(item))return true;
+   counts.set(item,counts.get(item)-1);
+   return false;
+  });
+ };
+ const numbers=text=>text.match(/\d+(?:[.,]\d+)*%?/g)||[];
+ const added=difference(lines(after),lines(before)),removed=difference(lines(before),lines(after));
+ return {added,removed,terms:difference(skills(after),skills(before)),
+         figures:difference(numbers(added.join(' ')),numbers(removed.join(' ')))};
+}
+$('checkDraft').onclick=()=>{
+ invalidateReview();
+ const text=$('draft').value;
+ if(!text.trim()||text.length>60000)return notice('Use a draft of 1 to 60,000 characters.');
+ const {added,removed,terms,figures}=draftChanges(originalDraft,text);
+ const summary=$('draftSummary');
+ add(summary,'p',added.length+' new or edited lines · '+removed.length+' removed or replaced lines. Compare with the generated draft and verify each claim.');
+ if(terms.length)add(summary,'p','Check new skill mentions: '+terms.join(', '));
+ if(figures.length)add(summary,'p','Check new numbers: '+figures.slice(0,12).join(', ')+(figures.length>12?' …':''));
+ for(const [label,rows] of [['Before',removed],['After',added]]){
+  add($('draftDiff'),'strong',label);
+  add($('draftDiff'),'p',rows.join('\n')||'No changed lines.');
+ }
+ reviewedDraft=text;
+ $('draftReview').hidden=false;
+ summary.focus();
+};
+function approvedDraft(){
+ return !$('paper').hidden&&$('draftVerified').checked&&reviewedDraft===$('draft').value;
+}
+$('draftVerified').onchange=()=>{$('printDraft').disabled=!approvedDraft()};
 $('compose').onclick=()=>{
+ if(!$('paper').hidden&&$('draft').value!==originalDraft&&!confirm('Replace your edits with a new draft from saved fields?'))return;
+ invalidateReview();
  const r=target();
  const lines=[profile.name,profile.headline,[profile.city,profile.email,profile.phone].filter(Boolean).join(' · '),
  [profile.linkedin,profile.github,profile.portfolio].filter(Boolean).join(' | ')];
@@ -123,9 +182,10 @@ $('compose').onclick=()=>{
  for(const k of ['summary','skills','experience','projects','education','certifications','languages']){
   if(profile[k])lines.push('\n'+k.toUpperCase(),profile[k]);
  }
- $('draft').value=lines.filter(Boolean).join('\n');$('paper').hidden=false;
+ $('draft').value=lines.filter(Boolean).join('\n');originalDraft=$('draft').value;$('paper').hidden=false;
 };
 $('printDraft').onclick=()=>{
+ if(!approvedDraft())return notice('Review and confirm the current draft first.');
  const w=window.open('','_blank');
  if(!w)return notice('Allow popups for print preview.');
  w.opener=null;w.document.title='Resume';
