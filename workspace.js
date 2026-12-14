@@ -22,7 +22,7 @@ function displayStats() {
   const best = matches.find(r => r.title !== customTitle);
   stats($('stats'), [
     ['Best sample match', best.score+'%', best.title],
-    ['Detected skills', skills(source()).length, 'In your profile'],
+    ['Detected skills', skills(claimText(source())).length, 'In your profile'],
     ['Saved roles', bookmarks.length, guest ? 'Demo session' : 'In this browser'],
     ['Follow-ups', applications.filter(a => activeEntry(a) && a.due && a.due<=localDay()).length, 'Due today or overdue']
   ]);
@@ -108,7 +108,7 @@ function findEvidence(term) {
   const search = fields.some(([k])=>profile[k]) ? fields : [['raw','Resume']];
   for(const [k,label] of search) {
     const text = k==='raw'? raw : profile[k]||'';
-    const lines=withoutContacts(text).split(/\r?\n/);
+    const lines=claimText(text).split(/\r?\n/);
     const idx=lines.findIndex(line=>rx.test(line.replace(/\s+/g,' ')));
     if (idx!==-1) {
       const line=lines[idx].trim();
@@ -139,7 +139,7 @@ function coaching() {
     if(!action.test(text)) tips.push('Start one project bullet with the action you took, such as “Built” or “Analyzed”.');
     if(!/\d[\d,.]*\s*(%|records|users|hours|seconds|samples|tests|rows|minutes|files|requests|ms\b)/i.test(text))
       tips.push('Include a verifiable measurement, such as records processed or tests passed. Never invent a number.');
-    const unsupported=skills(profile.skills||'').filter(t=>!skills(text).includes(t));
+    const unsupported=skills(claimText(profile.skills||'')).filter(t=>!skills(claimText(text)).includes(t));
     if(unsupported.length) tips.push('Skills without a project or work example: '+unsupported.slice(0,5).join(', ')+'. Mention how you used one if relevant.');
     if(!tips.length) tips.push('Your bullets include action and measurable detail. Check the baseline and make your own contribution clear.');
   }

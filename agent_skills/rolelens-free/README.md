@@ -1,4 +1,4 @@
-# RoleLens Free v1.3.5 • release candidate
+# RoleLens Free v1.3.6 • release candidate
 Arun Singh Panwar | Applicant self-review | MIT core
 
 Extract into a dedicated folder. Open a terminal there. Use Python 3.10+ and run the following on Windows.
@@ -20,3 +20,5 @@ Version 1.0.1 groups simple alternatives such as Python or Java into one require
 In a terminal from the extracted folder, run python scripts/analyze.py references/resume.txt references/job.txt --html > review.html using an unused output name. In Windows PowerShell 5 use the command in Command Prompt to preserve encoding. Open the report in a browser. Print to PDF if needed. The report contains derived skill data without contact values or original lines. It is unencrypted. Keep it private and delete it when done. The JSON action_line field marks an action verb in a project or work section and does not prove proficiency.
 
 Version 1.3.0 bounds extracted text as it is collected, rejects macro, embedded and complex Word data, and reuses repeated phrases within a single analysis. If a legitimate document is rejected, export a reviewed UTF-8 text copy. This local folder is distinct from the standalone temporary-script edition.
+
+Review mixed claims manually. Common English denials and learning plans are filtered within a line. A later positive statement can supply evidence. This heuristic can miss indirect wording or lists that continue on another line.

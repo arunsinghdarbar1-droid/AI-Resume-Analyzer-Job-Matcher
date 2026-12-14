@@ -4,7 +4,33 @@ import unittest
 from rolelens_core.review import duration, review
 
 
+CLAIMS = [
+    ("I haven't used SQL or Python", []),
+    ("I can’t use SQL, Python", []),
+    ("I lack experience with SQL but used Python", ["Python"]),
+    ("Built dashboards with SQL and plan to learn Python", ["SQL"]),
+    ("Projects: SQL not used. Built Python tools", ["Python"]),
+    ("Python isn’t a skill I have. Used SQL", ["SQL"]),
+    ("Not only SQL but also Python", ["SQL", "Python"]),
+    ("Learning SQL, Python, tested SQL queries", ["SQL"]),
+    ("Projects: No SQL. No Python.", []),
+    ("I did not use SQL, but implemented Python scripts", ["Python"]),
+]
+
+
 class EvidenceTests(unittest.TestCase):
+    def test_claims(self):
+        for text, expected in CLAIMS:
+            with self.subTest(text=text):
+                result=review(text,'Python and SQL')
+                self.assertEqual(set(result['matched']),set(expected))
+                self.assertEqual(result['coverage'],50*len(expected))
+
+    def test_later_positive_line(self):
+        result=review("Projects\nI haven't used SQL\nBuilt dashboards with SQL")
+        self.assertEqual(result['evidence']['SQL']['action_line'],3)
+        self.assertEqual(result['evidence']['SQL']['line'],3)
+
     def test_month_overlap(self):
         result = review('Work Experience\nJan 2021 – Dec 2021\n09/2021 to 03/2022')
         self.assertEqual(result['experience_months'],15)

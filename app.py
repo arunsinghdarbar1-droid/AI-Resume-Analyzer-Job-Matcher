@@ -3,7 +3,7 @@ from services import service
 import base64
 import json
 from rolelens_core.skills import evidence, skills
-from rolelens_core.review import review, without_contacts
+from rolelens_core.review import review, without_contacts, evidence_fragments
 from rolelens_core.parser import parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -26,7 +26,8 @@ def rank(resume, custom=""):
     jobs = dict(ROLES)
     if custom.strip():
         jobs["Your job description"] = custom.strip()
-    resume = without_contacts(resume)
+    resume = '\n'.join(' '.join(evidence_fragments(line))
+                       for line in without_contacts(resume).splitlines())
     known = skills(resume)
     locations = evidence(resume, known)
     rows = []

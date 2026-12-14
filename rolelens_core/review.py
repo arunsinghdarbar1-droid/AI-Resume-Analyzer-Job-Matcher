@@ -103,7 +103,9 @@ def duration(lines, today=None):
 
 
 INTENT = re.compile(
-    r'\b(?:no|never|without|not|(?<!machine )(?<!deep )learning|'
+    r'\b(?:no|never|without|not(?!\s+only\b)|cannot|lack(?:s|ed|ing)?|'
+    r"(?:have|has|had|do|does|did|could|is|was|are|were)n['’]t|can['’]t|"
+    r'(?<!machine )(?<!deep )learning|'
     r'plan(?:ning)? to learn|want to learn|hoping to learn|interested in)\b', re.I)
 POSITIVE = re.compile(r'^\s*(?:i\s+)?(?:built|used|implemented|developed|tested|worked with|proficient in)\b',re.I)
 
@@ -118,10 +120,14 @@ def evidence_fragments(line):
             signal = INTENT.search(item)
             if signal:
                 # Preserve the confirmed part of "used SQL without Docker".
-                if not uncertain and signal.group().lower() in ('without','not'):
+                if not uncertain:
                     prefix = item[:signal.start()].strip()
-                    if prefix and not re.search(r'\b(?:is|was|have|has|did|do|am|are)\s*$', prefix, re.I):
-                        yield prefix
+                    # A denial may follow the skill itself, as in "Docker not used".
+                    if signal.group().lower() == 'without' or re.search(r'\b(?:and|while|also|I|then|using)\s*$', prefix, re.I) or (
+                            signal.group().lower() == 'not' and not re.search(r'\b(?:is|was|have|has|did|do|am|are|were)\s*$', prefix, re.I)
+                            and not re.match(r'\s+(?:yet |currently )?(?:used|known|learned|familiar|supported|available|a skill)\b', item[signal.end():], re.I)):
+                        if prefix:
+                            yield prefix
                 uncertain = True
             if not uncertain and item.strip():
                 yield item.strip()

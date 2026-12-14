@@ -210,8 +210,31 @@ function similarity(a,b){
  }
  return ab/Math.sqrt(aa*bb)||0
 }
+// Mirror review.evidence_fragments for resumes. Preserve line numbers for citations.
+function claimText(text){
+ const intent=/\b(?:no|never|without|not(?!\s+only\b)|cannot|lack(?:s|ed|ing)?|(?:have|has|had|do|does|did|could|is|was|are|were)n['’]t|can['’]t|(?<!machine )(?<!deep )learning|plan(?:ning)? to learn|want to learn|hoping to learn|interested in)\b/i;
+ const fresh=/^\s*(?:i\s+)?(?:built|used|implemented|developed|tested|worked with|proficient in)\b/i;
+ return withoutContacts(text).split(/\r?\n/).map(line=>{
+   const kept=[];
+   for(const clause of line.split(/;|\.(?=\s)|\b(?:but|however)\b/i)){
+     let uncertain=false;
+     for(const item of clause.split(',')){
+       if(fresh.test(item))uncertain=false;
+       const signal=intent.exec(item);
+       if(!signal){if(!uncertain&&item.trim())kept.push(item.trim());continue}
+       const prefix=item.slice(0,signal.index).trim(), word=signal[0].toLowerCase();
+       const tail=item.slice(signal.index+word.length);
+       const denied=/\b(?:is|was|have|has|did|do|am|are|were)$/i.test(prefix) ||
+         /^\s+(?:yet |currently )?(?:used|known|learned|familiar|supported|available|a skill)\b/i.test(tail);
+       if(!uncertain&&prefix&&(word==='without'||/\b(?:and|while|also|I|then|using)$/i.test(prefix)||(word==='not'&&!denied)))kept.push(prefix);
+       uncertain=true;
+     }
+   }
+   return kept.join(' ');
+ }).join('\n');
+}
 function rank(text,job){
- text=withoutContacts(text);
+ text=claimText(text);
  const jobs={...roles},known=skills(text),evidence={},lines=text.split(/\r?\n/),a=counts(text);
  for(const t of known){const re=new RegExp(patterns[t],'i');const i=lines.findIndex(l=>re.test(l));if(i>=0)evidence[t]=i+1}
  if(job.trim())jobs['Your job description']=job.trim();
