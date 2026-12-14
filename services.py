@@ -29,10 +29,16 @@ def posting_id(url):
         return None
 
 
-def update_time(value):
+def update_time(value, as_of=None):
     try:
+        if not isinstance(value, str) or not re.fullmatch(
+                r'[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}'
+                r'(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', value):
+            raise ValueError('Expected a timestamp with a UTC offset.')
+        # Python 3.10 requires exactly three or six fractional digits.
+        value = re.sub(r'\.([0-9]+)', lambda m: '.' + m[1].ljust(6, '0'), value)
         stamp = datetime.fromisoformat(value.replace('Z','+00:00'))
-        if stamp.tzinfo and stamp <= datetime.now(timezone.utc):
+        if stamp.tzinfo and stamp <= (as_of or datetime.now(timezone.utc)):
             return stamp.astimezone(timezone.utc)
     except (ValueError, AttributeError, TypeError, OverflowError):
         pass
@@ -65,7 +71,8 @@ def openings(board):
     if not isinstance(data,dict) or not isinstance(data.get("jobs"),list):
         raise ValueError("Invalid board response.")
     rows, timestamps = {}, {}
-    retrieved=datetime.now(timezone.utc).date().isoformat()
+    as_of = datetime.now(timezone.utc)
+    retrieved = as_of.date().isoformat()
     for job in data["jobs"][:500]:
         if not isinstance(job, dict):
             continue
@@ -78,7 +85,7 @@ def openings(board):
         parser = PlainText()
         content = job.get("content")
         parser.feed(unescape(content[:100000]) if isinstance(content,str) else '')
-        stamp=update_time(job.get("updated_at"))
+        stamp=update_time(job.get("updated_at"), as_of)
         departments=job.get('departments')
         groups=[d['name'].strip()[:100] for d in departments[:12]
                 if isinstance(d,dict) and isinstance(d.get('name'),str) and d['name'].strip()] if isinstance(departments,list) else []
