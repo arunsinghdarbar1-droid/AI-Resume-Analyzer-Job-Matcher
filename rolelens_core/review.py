@@ -14,13 +14,15 @@ HEADINGS = {
 }
 SOFT = ['communication', 'teamwork', 'leadership', 'collaboration', 'problem solving']
 LANG = set('Python Java C++ C# JavaScript TypeScript SQL Go'.split())
-EMAIL = r'(?<![^\s@])[^\s@]{1,128}@[^\s@]{1,253}\.\w{1,64}'
+EMAIL = r'(?<![^\s@,;:])[^\s@,;:]{1,128}@[^\s@,;:]{1,253}\.\w{1,64}'
 PHONE = r'(?<!\d)\+?\d(?:[ ().-]{0,3}\d){9,14}(?!\d)'
 DATES = re.compile(r'\b((?:19|20)\d\d)\s*(?:[-–—]|to)\s*((?:19|20)\d\d|present|current)\b', re.I)
 SKIP = re.compile(r'ignore (?:all |any )?(?:prior |previous )?instructions|system prompt|override (?:the )?score', re.I)
 
 
 def without_contacts(text):
+    if '@' not in text and '://' not in text and 'www.' not in text.lower():
+        return text
     return re.sub(r'(?i)\b(?:https?://|www\.)\S+|'+EMAIL,' ',text)
 
 

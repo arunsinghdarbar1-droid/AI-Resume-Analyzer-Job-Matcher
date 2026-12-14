@@ -140,7 +140,8 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 <div id="trackView" hidden class="appear">
   <div class="banner between">
     <div class="lead"><small>Application tracker</small><h1>Follow up on time</h1><p>Keep your own list of real openings, next steps and deadlines. Nothing is submitted automatically.</p></div>
-    <button id="downloadCSV">Export CSV</button><button id="newEntry">+ Add opening</button>
+    <button id="downloadStatus" title="Export stages and dates only">Status CSV</button>
+    <button id="downloadCSV">Full CSV</button><button id="newEntry">+ Add opening</button>
   </div>
   <div id="trackStats" class="stats-grid"></div>
   <section class="box pipeline" aria-labelledby="pipeTitle">
@@ -188,7 +189,7 @@ Object.assign(patterns, {
   "Kubernetes": "(?<![\\w+#])(?:Kubernetes|K8s)(?![\\w+#])"
 });
 function withoutContacts(text){
- return text.replace(/\b(?:https?:\/\/|www\.)\S+|[^\s@]{1,128}@[^\s@]{1,253}\.\w{1,64}/gi,' ');
+ return text.replace(/\b(?:https?:\/\/|www\.)\S+|[^\s@,;:]{1,128}@[^\s@,;:]{1,253}\.\w{1,64}/gi,' ');
 }
 function skills(text){
  text=withoutContacts(text);

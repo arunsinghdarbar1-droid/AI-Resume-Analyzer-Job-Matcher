@@ -159,3 +159,13 @@ class ContactTests(unittest.TestCase):
         result=review('Projects\nBuilt Python tools https://example.invalid/sql with Git','SQL Python Git')
         self.assertEqual(result['required_gaps'],['SQL'])
         self.assertEqual(result['evidence']['Git']['action_line'],2)
+
+    def test_punctuation_before_email(self):
+        for delimiter in [',',';',':']:
+            result=review('Skills: Python'+delimiter+'sql@example.invalid','Python SQL')
+            self.assertEqual(result['matched'],['Python'])
+            self.assertTrue(result['checks']['email'])
+
+    def test_uppercase_web_link(self):
+        result=review('Built tools WWW.example.invalid/python','Python')
+        self.assertEqual(result['coverage'],0)

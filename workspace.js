@@ -108,7 +108,7 @@ function findEvidence(term) {
   const search = fields.some(([k])=>profile[k]) ? fields : [['raw','Resume']];
   for(const [k,label] of search) {
     const text = k==='raw'? raw : profile[k]||'';
-    const lines=text.split(/\r?\n/);
+    const lines=withoutContacts(text).split(/\r?\n/);
     const idx=lines.findIndex(line=>rx.test(line.replace(/\s+/g,' ')));
     if (idx!==-1) {
       const line=lines[idx].trim();
@@ -216,8 +216,12 @@ function renderPlan(r) {
 $('exportLab').onclick=()=>{
   const rows=[roleByTitle(focusTitle),roleByTitle(secondTitle)];
   const report=['RoleLens · comparison review',localDay(),'Scores describe text overlap only.'];
-  for(const r of rows) report.push('',r.title+' — '+r.score+'%','Mentioned: '+(r.matched.join(', ')||'None'),
-    'Not detected: '+(r.missing.join(', ')||'None'),'Text similarity: '+r.similarity+'%');
+  report.push($('versus').textContent);
+  for(const r of rows){
+    report.push('',r.title+' — '+r.score+'%','Mentioned: '+(r.matched.join(', ')||'None'),
+      'Not detected: '+(r.missing.join(', ')||'None'),'Text similarity: '+r.similarity+'%');
+    for(const skill of r.matched)report.push('  '+skill+' · '+findEvidence(skill).label);
+  }
   report.push('','Profile suggestions',...coaching(),'','Practice plan',...plan(rows[0]));
   const url=URL.createObjectURL(new Blob([report.join('\n')],{type:'text/plain;charset=utf-8'}));
   const a=add(document.body,'a','');
@@ -368,18 +372,22 @@ function renderTracker() {
   }
 }
 
-$('downloadCSV').onclick=()=>{
+$('downloadStatus').onclick=()=>exportTracker(true);
+$('downloadCSV').onclick=()=>exportTracker(false);
+function exportTracker(reduced){
   if(!applications.length)return notice('Save an opening before exporting.');
-  if(!confirm('Export all applications and private notes to an unencrypted CSV?'))return;
+  const prompt=reduced?'Export stages and dates for all applications? This unencrypted CSV may reveal your schedule.':
+    'Export all applications, URLs, descriptions and private notes to an unencrypted CSV?';
+  if(!confirm(prompt))return;
   const cell=value=>{
     let s=String(value??'');
-    if(/^\s*[=+@-]/.test(s))s="'"+s;
+    if(/^[\s\p{Cf}\p{Cc}]*[=+@-]/u.test(s))s="'"+s;
     return '"'+s.replaceAll('"','""')+'"';
   };
-  const keys=[...entryFields,'history'];
+  const keys=reduced?['stage','appliedOn','interviewOn','due']:[...entryFields,'history'];
   const rows=applications.map(a=>keys.map(k=>cell(a[k])).join(','));
   const link=document.createElement('a');
-  link.download='applications.csv';
+  link.download=reduced?'application-status.csv':'applications.csv';
   link.href=URL.createObjectURL(new Blob([[keys.join(','),...rows].join('\r\n')],{type:'text/csv;charset=utf-8'}));
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1500);

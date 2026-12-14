@@ -231,9 +231,12 @@ def check(browser, url):
         page.click('#exportLab')
     report = download.value.path().read_text(encoding='utf-8')
     assert 'Docker' in report and 'demo@example.com' not in report
+    assert 'Python · ' in report and 'sales dashboard' not in report and 'Demo User' not in report
+    assert page.evaluate("skills('Python,sql@example.invalid')")==['Python']
     page.click('#startTrack')
     page.fill('#company','<b>Example</b>')
     page.fill('#position','Analyst')
+    page.fill('#notes','\u200b=PRIVATE_777')
     page.select_option('#stage','Interview')
     page.fill('#due','2025-01-01')
     page.fill('#listingUrl','javascript:alert(1)')
@@ -242,6 +245,25 @@ def check(browser, url):
     page.fill('#listingUrl','https://example.org/jobs')
     page.click('#storeEntry')
     page.wait_for_selector('.tracker-entry .late')
+    import csv, io
+    downloads=[]
+    page.on('download',lambda d:downloads.append(d.suggested_filename))
+    page.once('dialog',lambda d:d.dismiss())
+    page.click('#downloadStatus')
+    for selector in ('#downloadStatus','#downloadCSV'):
+        page.once('dialog',lambda d:d.accept())
+        with page.expect_download() as download:
+            page.click(selector)
+        body=download.value.path().read_text(encoding='utf-8')
+        fields=list(csv.DictReader(io.StringIO(body)))
+        assert len(fields)==1
+        if selector=='#downloadStatus':
+            assert fields[0]==dict(stage='Interview',appliedOn='',interviewOn='',due='2025-01-01')
+            assert all(x not in body for x in ['PRIVATE_777','Example','Analyst','example.org','Docker'])
+        else:
+            assert fields[0]['notes']=="'\u200b=PRIVATE_777" and fields[0]['company']=='<b>Example</b>'
+    assert downloads==['application-status.csv','applications.csv']
+    print('Passed cancelled CSV, reduced columns, formula prefix and full export')
     page.locator('.pipeRow').first.press('Enter')
     assert page.input_value('#filterStage')=='Interview'
     page.locator('.pipeRow').first.click()
