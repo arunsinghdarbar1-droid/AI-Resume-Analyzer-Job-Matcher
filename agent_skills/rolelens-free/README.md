@@ -1,4 +1,4 @@
-# RoleLens Free v1.3.6 • release candidate
+# RoleLens Free v1.3.7 • release candidate
 Arun Singh Panwar | Applicant self-review | MIT core
 
 Extract into a dedicated folder. Open a terminal there. Use Python 3.10+ and run the following on Windows.
@@ -21,4 +21,4 @@ In a terminal from the extracted folder, run python scripts/analyze.py reference
 
 Version 1.3.0 bounds extracted text as it is collected, rejects macro, embedded and complex Word data, and reuses repeated phrases within a single analysis. If a legitimate document is rejected, export a reviewed UTF-8 text copy. This local folder is distinct from the standalone temporary-script edition.
 
-Review mixed claims manually. Common English denials and learning plans are filtered within a line. A later positive statement can supply evidence. This heuristic can miss indirect wording or lists that continue on another line.
+Review mixed claims manually. Common English denials and learning plans are filtered within a line. A later positive statement can supply evidence. Explicit headings such as “Currently learning:” or “No experience with:” suppress following list items until a blank line, recognized section or fresh action. Check indirect wording and unusual headings manually.

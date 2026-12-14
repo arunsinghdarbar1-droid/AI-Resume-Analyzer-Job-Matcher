@@ -133,6 +133,18 @@ def evidence_fragments(line):
                 yield item.strip()
 
 
+def claim_lines(lines):
+    """Mask explicit training and denial lists without moving source lines."""
+    pending=False
+    for line in lines:
+        item=line.strip(' \t•*-')
+        if re.fullmatch(r'(?:(?:currently )?learning|skills to learn|planning to learn|interested in|no (?:prior )?experience (?:in|with))\s*:?',item,re.I):
+            pending=True
+        elif not item or (pending and re.match(r'(?:(?:technical |core )?skills|projects|personal projects|(?:work )?experience|education|certifications|summary|internships)(?:\s*:|$)|(?:built|developed|implemented|created|used|tested|designed|automated|analyzed|led)\b',item,re.I)):
+            pending=False
+        yield '' if pending else line
+
+
 def review(resume, job=None):
     if not isinstance(resume, str) or not 15 <= len(resume.strip()) <= 60000 or len(resume)>60000:
         raise ValueError('Use 15–60,000 resume characters.')
@@ -146,8 +158,8 @@ def review(resume, job=None):
     counts = Counter()
     # Keep memoization inside the request to avoid retaining personal data.
     phrase_hits = {}
-    for i, line in enumerate(lines, 1):
-        if SKIP.search(line):
+    for i, line in enumerate(claim_lines(lines), 1):
+        if SKIP.search(lines[i-1]):
             ignored.append(i)
             continue
         label, sep, rest = line.partition(':')

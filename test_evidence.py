@@ -5,6 +5,10 @@ from rolelens_core.review import duration, review
 
 
 CLAIMS = [
+    ("Currently learning:\n- Python\n- SQL\nProjects\nBuilt Java tools", []),
+    ("No experience with:\r\nSQL\r\nPython\r\nSkills: SQL", ["SQL"]),
+    ("Skills to learn:\nPython\nSQL\n\nUsed Python for testing", ["Python"]),
+    ("Learning:\nSQL\n• Built Python tools", ["Python"]),
     ("I haven't used SQL or Python", []),
     ("I can’t use SQL, Python", []),
     ("I lack experience with SQL but used Python", ["Python"]),
@@ -19,6 +23,10 @@ CLAIMS = [
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_claim_line_numbers(self):
+        report=review("Interested in:\nSQL\nPython\nProjects\nBuilt Python scripts")
+        self.assertEqual(report['evidence'],{'Python':dict(line=5,action_line=5,section='projects')})
+
     def test_claims(self):
         for text, expected in CLAIMS:
             with self.subTest(text=text):

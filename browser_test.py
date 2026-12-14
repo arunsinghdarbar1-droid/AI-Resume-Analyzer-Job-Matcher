@@ -102,7 +102,7 @@ def check(browser, url):
         lambda text, job: page.evaluate("args => rank(...args)", [text, job]),
         browser=True,
     )
-    print("Passed 35 synthetic ranking cases")
+    print("Passed 39 synthetic ranking cases")
     assert page.is_visible("#auth")
     page.click('#toggle')
     page.fill('#person','Example Tester')

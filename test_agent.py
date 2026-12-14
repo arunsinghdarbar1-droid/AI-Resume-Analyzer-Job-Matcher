@@ -144,6 +144,26 @@ class Agent(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse('x.pdf',out.getvalue())
 
+    def test_extracted_unicode_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            folder=root/'Review tools'
+            inputs=root/'नमूना folder'
+            inputs.mkdir()
+            with ZipFile(build(ROOT/'agent_skills/rolelens-free','Free',root)) as z:
+                z.extractall(folder)
+            cv=inputs/'résumé १.txt'
+            cv.write_text("Currently learning:\nSQL\nProjects\nBuilt Python tools",encoding='utf-8-sig')
+            (inputs/'job.txt').write_text('SQL and Python',encoding='utf8')
+            cmd=[sys.executable,'-I','-S',str(folder/'scripts/analyze.py'),cv.name,'job.txt']
+            data=json.loads(subprocess.check_output(cmd,cwd=inputs))
+            self.assertEqual(data['coverage'],50)
+            self.assertEqual(data['evidence']['Python']['line'],4)
+            html=subprocess.check_output(cmd+['--html'],cwd=inputs)
+            self.assertIn(b'50%',html)
+            self.assertNotIn(b'Built Python tools',html)
+            self.assertEqual(set(inputs.iterdir()),{cv,inputs/'job.txt'})
+
     def test_zip(self):
         with tempfile.TemporaryDirectory() as d:
             path=build(ROOT/'agent_skills/rolelens-free','Free',Path(d))

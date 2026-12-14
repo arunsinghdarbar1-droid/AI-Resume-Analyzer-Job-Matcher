@@ -214,7 +214,12 @@ function similarity(a,b){
 function claimText(text){
  const intent=/\b(?:no|never|without|not(?!\s+only\b)|cannot|lack(?:s|ed|ing)?|(?:have|has|had|do|does|did|could|is|was|are|were)n['’]t|can['’]t|(?<!machine )(?<!deep )learning|plan(?:ning)? to learn|want to learn|hoping to learn|interested in)\b/i;
  const fresh=/^\s*(?:i\s+)?(?:built|used|implemented|developed|tested|worked with|proficient in)\b/i;
- return withoutContacts(text).split(/\r?\n/).map(line=>{
+ let pending=false;
+ return withoutContacts(text).split(/\r\n|[\r\n\u2028\u2029]/).map(line=>{
+   const item=line.trim().replace(/^[ \t•*-]+/,'');
+   if(/^(?:(?:currently )?learning|skills to learn|planning to learn|interested in|no (?:prior )?experience (?:in|with))\s*:?$/i.test(item))pending=true;
+   else if(!item||(pending&&/^(?:(?:(?:technical |core )?skills|projects|personal projects|(?:work )?experience|education|certifications|summary|internships)(?:\s*:|$)|(?:built|developed|implemented|created|used|tested|designed|automated|analyzed|led)\b)/i.test(item)))pending=false;
+   if(pending)return '';
    const kept=[];
    for(const clause of line.split(/;|\.(?=\s)|\b(?:but|however)\b/i)){
      let uncertain=false;
