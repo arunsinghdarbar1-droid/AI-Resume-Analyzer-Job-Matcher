@@ -66,6 +66,22 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual(duration(['Mar 2020 - Apr 2020',span], date(2025,1,1)),
                                  (None,None,'verify_dates'))
 
+    def test_academic_sections_end_employment(self):
+        for label in ('Academic Qualifications', 'EDUCATIONAL QUALIFICATIONS',
+                      'Education History', 'Academics'):
+            with self.subTest(label=label):
+                report = review('Work Experience\nJan 2024 - Jun 2024\n'+label+
+                                ':\nB.Tech Jan 2020 - Dec 2023\nProjects\nBuilt Python tools')
+                self.assertEqual(report['experience_months'],6)
+                self.assertEqual(report['sections']['education'],[[3,4]])
+                self.assertEqual(report['sections']['experience'],[[1,2]])
+
+    def test_inline_academic_section(self):
+        result = review('Experience\nAcademic Qualifications: B.Tech 2020-2024')
+        self.assertIsNone(result['years_approx'])
+        self.assertTrue(result['checks']['education'])
+        self.assertFalse(review('Summary\nReviewed academic qualifications')['checks']['education'])
+
     def test_current(self):
         self.assertEqual(duration(['Sept 2024 - Present'], date(2025,1,1))[:2],(.42,5))
 

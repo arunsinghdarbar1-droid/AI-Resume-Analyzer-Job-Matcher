@@ -5,7 +5,7 @@ from datetime import date
 from .skills import skills
 
 HEADINGS = {
-    'education': 'education|academic background|qualifications',
+    'education': 'education|academic background|qualifications|academic qualifications|educational qualifications|education history|academics',
     'experience': 'experience|work experience|employment|professional experience|internships',
     'projects': 'projects|personal projects|academic projects',
     'certifications': 'certifications|certificates',
