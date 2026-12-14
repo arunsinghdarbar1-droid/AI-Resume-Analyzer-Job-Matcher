@@ -86,3 +86,16 @@ For a printable local review, use --html with the extracted analyzer as describe
 Use python tools/build_marketplace.py for the standalone Free agent candidate. In the temporary-script format, analyze.py emits JSON and print_review.py accepts that JSON on standard input. The local ZIP still supports --html. Never interchange these layouts. The Windows and Linux test suites copy scripts into isolated directories before running them. See test_marketplace.py for examples.
 
 Tracker stage bars are keyboard-selectable. Studio filters Greenhouse roles by title, skill, department or location, role type, update window and remote-location wording. Dates describe updates, not first publication. Missing timestamps are excluded from date filters. Check the original opening before relying on a label. The request includes the selected public board slug and connection metadata. The profile stays local. Duplicate URLs use the newest known update timestamp before filtering. Remote-only results exclude hybrid and on-site location labels.
+
+### Cloud database permissions
+
+New dedicated projects use [cloud.sql](cloud.sql) once. For an existing RoleLens table with the original owner policy, the project administrator can apply just the following transaction after reviewing any custom grants. This replaces direct table grants for the two API roles and PUBLIC. It leaves rows and policies unchanged. Check inherited privileges separately if your project uses custom roles.
+
+```sql
+begin;
+revoke all on public.rolelens_vaults from anon, authenticated, public;
+grant select, insert, update, delete on public.rolelens_vaults to authenticated;
+commit;
+```
+
+To test locally in a clean checkout with Node 24, install the test dependency with `npm install --ignore-scripts --no-save --no-package-lock @electric-sql/pglite@0.6.3` and run `node tools/check_cloud.mjs`. This uses an in-memory PostgreSQL database and two synthetic identities. It checks effective direct grants, backup replacement, isolation and deletion. Hosted OAuth, inherited roles and service configuration still need separate verification.
