@@ -203,3 +203,41 @@ class ContactTests(unittest.TestCase):
     def test_uppercase_web_link(self):
         result=review('Built tools WWW.example.invalid/python','Python')
         self.assertEqual(result['coverage'],0)
+
+
+class PostingLanguageTests(unittest.TestCase):
+    def test_labelled_postings(self):
+        cases = [
+            ('Python must-have, SQL preferred', 67, [], ['SQL']),
+            ('Python mandatory and SQL nice-to-have', 67, [], ['SQL']),
+            ('Python required; SQL nice to have', 67, [], ['SQL']),
+            ('Python required. SQL is a plus. Java mandatory.', 40, ['Java'], ['SQL']),
+            ('Required: Python. Nice-to-haves: SQL and Java', 50, [], ['Java','SQL']),
+            ('Nice-to-have: SQL. Must-haves: Python and Java', 40, ['Java'], ['SQL']),
+            ('Python is essential, SQL not mandatory', 100, [], []),
+            ('No prior Java experience required. Python essential.', 100, [], []),
+            ('Python required. No experience with SQL required.', 100, [], []),
+            ('Python required. SQL is not essential', 100, [], []),
+            ('Required: Python, SQL not required', 100, [], []),
+            ('Not required: Java\nRequired: Python', 100, [], []),
+            ('Python, SQL preferred', 50, [], ['SQL']),
+            ('Python or Java required; SQL preferred', 67, [], ['SQL']),
+            ('Python required; no need for Java', 100, [], []),
+            ('Python required, SQL is not a must', 100, [], []),
+            ('Python required. SQL not mandatory, but preferred', 67, [], ['SQL']),
+            ('SQL is mandatory, Python is a plus', 33, ['SQL'], []),
+            ('Required: Python, Java or SQL preferred', 67, [], ['Java or SQL']),
+            ('Not required: Java\nSQL\nRequired: Python', 100, [], []),
+        ]
+        for job, coverage, required, preferred in cases:
+            with self.subTest(job=job):
+                result = review('Built a Python tool', job)
+                self.assertEqual((result['coverage'], result['required_gaps'], result['preferred_gaps']),
+                                 (coverage, required, preferred))
+
+    def test_posting_line_limit(self):
+        for separator in ('\n','\r','\r\n','\u2028'):
+            with self.subTest(separator=repr(separator)):
+                self.assertEqual(review('Built a Python tool', ('Python'+separator)*800)['coverage'], 100)
+                with self.assertRaises(ValueError):
+                    review('Built a Python tool', ('Python'+separator)*800+'SQL')

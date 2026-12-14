@@ -35,17 +35,26 @@ def requirements(job):
     bucket = required
     # Split mixed priorities while preserving lists like "Python, SQL preferred".
     job='\n'.join(line for line in without_contacts(job).splitlines() if not SKIP.search(line))
-    tag=r'(?:required|essential|preferred|optional|a plus|a bonus|not required)'
+    hard=r'(?:required|essential|mandatory|requirements|must(?:[ -]haves?)?)'
+    soft=r'(?:preferred|optional|nice[ -]to[ -]haves?|(?:a )?bonus|a plus)'
+    waive=r'(?:not (?:required|mandatory|essential|a must)|no need for)'
+    tag=rf'(?:{waive}|{hard}|{soft})'
+    # A waiver with an explicit preference still earns optional weight.
+    job=re.sub(r'\b'+waive+r'\s*,?\s+but\s+'+soft+r'\b','preferred',job,flags=re.I)
     sep=r'(?:[ \t]*,[ \t]*(?:and |but )?|[ \t]+(?:but|and)[ \t]+)'
     job=re.sub(r'\b('+tag+r')'+sep,r'\1;',job,flags=re.I)
-    job=re.sub(r'(\b(?:required|preferred|optional|must have)\s*:[^;\n.]{1,512}?),\s*(?=[^,;\n.]{1,80}\b'+tag+r'\b)',r'\1;',job,flags=re.I)
-    for part in re.split(r'[;\n]|(?<=\.)\s+|(?i:(?<!not )(?=\b(?:preferred|required|optional|nice to have|must have)\s*:))', job):
-        if SKIP.search(part) or re.search(r'\b(not required|no need for)\b', part, re.I):
+    job=re.sub(r'(\b'+tag+r'[ \t]*:[^;\n.]{1,512}?),[ \t]*(?=[^,;\n.]{1,80}\b'+tag+r'\b)',r'\1;',job,flags=re.I)
+    for part in re.split(r'[;\n]|(?<=\.)\s+|(?<!not )(?<!not a )(?=\b'+tag+r'[ \t]*:)',job,flags=re.I):
+        if re.search(r'\b'+waive+r'\b|\bno (?:prior )?(?:experience (?:with|in) [^,;]{1,60}|[^,;]{1,60} experience) (?:is )?required\b',part,re.I):
+            if re.match(waive+r'\s*:',part,re.I):
+                bucket=None
             continue
-        if re.search(r'\b(preferred|optional|nice to have|bonus|a plus)\b', part, re.I):
+        if re.search(r'\b'+soft+r'\b', part, re.I):
             bucket = preferred
-        elif re.search(r'\b(required|must|essential|requirements)\b', part, re.I):
+        elif re.search(r'\b'+hard+r'\b', part, re.I):
             bucket = required
+        if bucket is None:
+            continue
         # Only combine explicit alternatives with one recognized skill per side.
         if not re.search(r'\bor\b', part, re.I):
             bucket.update(frozenset([skill]) for skill in terms(part))
@@ -151,7 +160,7 @@ def review(resume, job=None):
     if job is not None and (not isinstance(job, str) or not 3 <= len(job.strip()) or len(job)>20000):
         raise ValueError('Use 3–20,000 job characters.')
     lines = resume.splitlines()
-    if len(lines)>1500 or (job or '').count('\n')>800:
+    if len(lines)>1500 or len((job or '').splitlines())>800:
         raise ValueError('Reduce the number of lines.')
     section, spans, evidence, dates = 'other', {}, {}, []
     actions, metrics, long, ignored = [], [], [], []

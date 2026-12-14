@@ -6,9 +6,9 @@ import ast
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.3.8'
-# Preserve the reviewed v1.3.8 member stamp, independent of local time and OS.
-ARCHIVE_STAMP = (2026, 12, 14, 3, 31, 36)
+VERSION = '1.4.1'
+# Use a fixed release stamp, independent of local time and OS.
+ARCHIVE_STAMP = (2026, 12, 14, 6, 30, 0)
 INPUT = '''
 import argparse
 import json
@@ -68,7 +68,7 @@ This candidate uses separate temporary Python scripts. Neither imports another p
 
 Run analyze.py from the directory with the approved inputs, passing resume.txt and job.txt as separate arguments. Optional print_review.py accepts that JSON on stdin. Required terms weigh two, preferred terms one. Structure uses eight equal checks. The sample has four of seven weighted points. Results measure document wording only.
 
-Use searchable PDFs up to 20 pages, DOCX without macros or embedded objects, or UTF-8 TXT. Limit files to 3 MiB, resume to 60,000 characters and 1,500 lines and job to 20,000. Verify complex layouts, alternative requirements and inferred dates. Check dependencies or use reviewed plain text after a parse error. The scripts do not send data or save reports. Agent prompts and results can leave your device. Avoid sending identifiers. Use only trusted documents in an isolated environment. For support provide a fictional reproduction, version and OS.
+Use searchable PDFs up to 20 pages, DOCX without macros or embedded objects, or UTF-8 TXT. Limit files to 3 MiB, resume to 60,000 characters and 1,500 lines and job to 20,000 characters and 800 lines. Check mandatory, nice-to-have and waived terms manually when instructions are mixed. Verify complex layouts, alternative requirements and inferred dates. Check dependencies or use reviewed plain text after a parse error. The scripts do not send data or save reports. Agent prompts and results can leave your device. Avoid sending identifiers. Use only trusted documents in an isolated environment. For support provide a fictional reproduction, version and OS.
 """
     return files
 

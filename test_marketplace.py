@@ -61,7 +61,7 @@ class TemporaryScripts(TestCase):
                 for member in z.infolist():
                     self.assertEqual(member.create_system, 3)
                     self.assertEqual(member.external_attr >> 16, 0o600)
-                    self.assertEqual(member.date_time, (2026, 12, 14, 3, 31, 36))
+                    self.assertEqual(member.date_time, (2026, 12, 14, 6, 30, 0))
 
     def test_failed_validation_preserves_previous_package(self):
         from unittest.mock import patch

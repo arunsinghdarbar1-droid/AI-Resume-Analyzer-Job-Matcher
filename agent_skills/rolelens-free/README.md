@@ -1,4 +1,4 @@
-# RoleLens Free v1.3.8 • release candidate
+# RoleLens Free v1.4.1 • release candidate
 Arun Singh Panwar | Applicant self-review | MIT core
 
 Extract into a dedicated folder. Open a terminal there. Use Python 3.10+ and run the following on Windows.
@@ -22,3 +22,7 @@ In a terminal from the extracted folder, run python scripts/analyze.py reference
 Version 1.3.0 bounds extracted text as it is collected, rejects macro, embedded and complex Word data, and reuses repeated phrases within a single analysis. If a legitimate document is rejected, export a reviewed UTF-8 text copy. This local folder is distinct from the standalone temporary-script edition.
 
 Review mixed claims manually. Common English denials and learning plans are filtered within a line. A later positive statement can supply evidence. Explicit headings such as “Currently learning:” or “No experience with:” suppress following list items until a blank line, recognized section or fresh action. Check indirect wording and unusual headings manually.
+
+### Job wording in the 1.4.1 agent review
+
+The Python review treats mandatory and must-have skills as required (two points), and nice-to-have skills as preferred (one point). Explicitly waived skills are skipped unless also marked preferred. For example, a Python-only resume earns 2/3 for “Python must-have, SQL preferred”. Check mixed priorities and complex alternatives manually. A posting supports up to 20,000 characters and 800 lines. This score measures wording overlap, not hiring odds. The portable browser ranker is separate.
