@@ -190,3 +190,64 @@ class Agent(unittest.TestCase):
                 z.writestr('.env','test')
             with self.assertRaises(ValueError):
                 validate(path,'Free')
+
+
+class LocalLaunchTests(unittest.TestCase):
+    """Exercise the loopback launcher in the Windows matrix without web dependencies."""
+
+    def test_busy_port_does_not_launch(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from http.server import BaseHTTPRequestHandler
+        from io import StringIO
+        from unittest.mock import patch
+        import local_server
+
+        with local_server.LocalServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as first:
+            with patch.object(local_server, "ADDRESS", first.server_address), \
+                    patch.object(local_server.threading, "Thread") as thread, \
+                    redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+                self.assertEqual(local_server.run(BaseHTTPRequestHandler, launch=True), 1)
+                self.assertNotIn("running at", out.getvalue())
+                self.assertIn("could not start", err.getvalue())
+                thread.assert_not_called()
+
+    def test_browser_only_after_bind(self):
+        from http.server import BaseHTTPRequestHandler
+        from unittest.mock import patch
+        import local_server
+
+        for launch in (True, False):
+            with patch.object(local_server, "LocalServer") as server, \
+                    patch.object(local_server.threading, "Thread") as thread:
+                order = []
+                server.return_value.__enter__.side_effect = lambda: order.append("bound")
+                thread.return_value.start.side_effect = lambda: order.append("open")
+                server.return_value.serve_forever.side_effect = KeyboardInterrupt
+                self.assertEqual(local_server.run(BaseHTTPRequestHandler, launch=launch), 0)
+                self.assertEqual(order, ["bound", "open"] if launch else ["bound"])
+                server.return_value.__exit__.assert_called_once()
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows batch integration")
+    def test_batch_offline(self):
+        import os
+        import shutil
+        with tempfile.TemporaryDirectory(prefix="RoleLens local ") as temp:
+            folder = Path(temp)
+            shutil.copyfile(Path(__file__).with_name("Start.bat"), folder / "Start.bat")
+            (folder / "requirements.txt").write_text("", encoding="ascii")
+            (folder / "app.py").write_text(
+                "import sys\nassert sys.argv[1:] == ['--open-browser']\nprint('launcher reached app')\n",
+                encoding="ascii")
+            env = dict(os.environ, PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1",
+                       PY_PYTHON3=f"{sys.version_info.major}.{sys.version_info.minor}")
+            cmd = ["cmd.exe", "/d", "/c", "Start.bat"]
+            def invoke():
+                return subprocess.run(cmd, cwd=folder, env=env, timeout=100,
+                                      input=b"\r\n", capture_output=True)
+            result = invoke()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"launcher reached app", result.stdout)
+            (folder / "requirements.txt").write_text("rolelens-missing-fixture==0", encoding="ascii")
+            result = invoke()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn(b"launcher reached app", result.stdout)

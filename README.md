@@ -54,7 +54,7 @@ Save a profile, then open Studio. Pick a target, generate an editable resume and
 
 ### Optional Windows services
 
-Extract the complete folder. Start.bat installs requirements in a virtual environment. Open http://127.0.0.1:8765 if the browser opens before setup finishes. Use trusted inputs. The single-user server can pause during OCR or AI processing.
+Extract the complete folder. Start.bat installs requirements in a virtual environment. The launcher tries the Windows py launcher or python on PATH. It opens the browser only after binding port 8765. If browser launch fails, use http://127.0.0.1:8765 only after seeing the RoleLens running message. If the port is busy, close the previous RoleLens terminal or check the conflict before restarting. Use Ctrl+C to stop the server. Use trusted inputs. The single-user server can pause during OCR or AI processing.
 
 - Openings use a Greenhouse board slug. Fetch retrieves up to 500 postings from the public API. Filter by title, skill, department or location. The first 50 filtered entries are ranked and up to 10 shown. Open the original posting to verify eligibility and availability. No scraping or automated applications.
 - For scanned PDFs install Tesseract with English data and put tesseract.exe on PATH or set TESSERACT_CMD to its absolute path. Restart the launcher. Choose Scanned PDF on Profile. Use up to five pages under 3 MB. Review recognition errors.

@@ -5,7 +5,7 @@ import json
 from rolelens_core.skills import evidence, skills
 from rolelens_core.review import review, without_contacts, evidence_fragments, claim_lines
 from rolelens_core.parser import parse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -112,5 +112,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("RoleLens running at http://127.0.0.1:8765", flush=True)
-    HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+    import argparse
+    from local_server import run
+
+    parser = argparse.ArgumentParser(description="Run RoleLens on loopback.")
+    parser.add_argument("--open-browser", action="store_true", help="Open the local page after startup")
+    raise SystemExit(run(Handler, launch=parser.parse_args().open_browser))
