@@ -69,3 +69,11 @@ class LoopbackTests(unittest.TestCase):
                              {'error':'Service unavailable'})
         with patch('app.service', return_value=['','']):
             self.assertEqual(json.loads(self.request('/config', {})), ['', ''])
+
+    def test_scan_failure_redaction(self):
+        marker = b'fictional-private-scan'
+        with redirect_stderr(StringIO()) as log:
+            data = dict(file=base64.b64encode(marker).decode())
+            self.assertEqual(json.loads(self.request('/ocr', data, 503)),
+                             {'error': 'Service unavailable'})
+        self.assertNotIn(marker.decode(), log.getvalue())

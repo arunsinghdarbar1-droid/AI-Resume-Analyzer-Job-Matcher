@@ -1,5 +1,6 @@
 """Optional services for the loopback edition. Never send a resume to a job board."""
 import base64
+from contextlib import closing
 import json
 import os
 import re
@@ -101,24 +102,37 @@ def openings(board):
 def scan(encoded):
     import pypdfium2 as pdf
     from io import BytesIO
+    if len(encoded) > 4_000_000:
+        raise ValueError("Use a PDF up to 3 MB.")
     data = base64.b64decode(encoded, validate=True)
-    if len(data) > 3000000:
-        raise ValueError("Use a PDF under 3 MB.")
-    pages = []
+    if not data.startswith(b'%PDF-'):
+        raise ValueError("Expected a PDF.")
+    text = ""
     with pdf.PdfDocument(data) as doc:
         if not 1 <= len(doc) <= 5:
             raise ValueError("Scan 1 to 5 pages at a time.")
-        for page in doc:
-            size = max(page.get_size())
-            if not 1 <= size <= 10000:
+        # Validate every page before starting the first external OCR process.
+        scales = []
+        for index in range(len(doc)):
+            width, height = doc.get_page_size(index)
+            if not (1 <= width <= 10000 and 1 <= height <= 10000):
                 raise ValueError("Unsupported page size.")
-            bitmap = page.render(scale=min(3, 2400 / size))
+            scales.append(min(3, 2400 / max(width, height)))
+        for index, scale in enumerate(scales):
             image = BytesIO()
-            bitmap.to_pil().save(image, format="PNG")
+            with closing(doc[index]) as page, closing(page.render(scale=scale)) as bitmap:
+                with bitmap.to_pil() as pixels:
+                    pixels.save(image, format="PNG")
             result = subprocess.run([os.getenv("TESSERACT_CMD", "tesseract"), "stdin", "stdout", "-l", "eng"],
                                     input=image.getvalue(), capture_output=True, timeout=35, check=True)
-            pages.append(result.stdout.decode("utf8"))
-    return "\n".join(pages)
+            if len(result.stdout) > 4 * 60000:
+                raise ValueError("Too much OCR output.")
+            text += ("\n" if index else "") + result.stdout.decode("utf8")
+            if len(text) > 60000 or "\x00" in text or len(text.splitlines()) > 1500:
+                raise ValueError("Use up to 60,000 characters and 1,500 lines.")
+    if not text.strip():
+        raise ValueError("No searchable text found.")
+    return text
 
 
 def service(path, data):
