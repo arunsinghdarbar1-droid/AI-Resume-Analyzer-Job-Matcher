@@ -83,7 +83,7 @@ For a printable local review, use --html with the extracted analyzer as describe
 
 ## 1.3.0 verification
 
-Use python tools/build_marketplace.py for the standalone Free agent candidate. In the temporary-script format, analyze.py emits JSON and print_review.py accepts that JSON on standard input. The local ZIP still supports --html. Never interchange these layouts. The Windows and Linux test suites copy scripts into isolated directories before running them. See test_marketplace.py for examples.
+Use python tools/build_marketplace.py for the standalone Free agent candidate. In the temporary-script format, analyze.py emits JSON and print_review.py accepts that JSON on standard input. The local ZIP still supports --html. Never interchange these layouts. The marketplace builder rejects reserved Windows names, ambiguous paths and filename collisions before replacing an existing ZIP. The Windows and Linux test suites copy scripts into isolated directories before running them. See test_marketplace.py for examples.
 
 Tracker stage bars are keyboard-selectable. Studio filters Greenhouse roles by title, skill, department or location, role type, update window and remote-location wording. Dates describe updates, not first publication. Missing timestamps are excluded from date filters. Check the original opening before relying on a label. The request includes the selected public board slug and connection metadata. The profile stays local. Duplicate URLs use the newest known update timestamp before filtering. Remote-only results exclude hybrid and on-site location labels.
 

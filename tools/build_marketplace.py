@@ -3,6 +3,8 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from tempfile import TemporaryDirectory
 import ast
+import re
+import unicodedata
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,13 +81,32 @@ Use searchable PDFs up to 20 pages, DOCX without macros or embedded objects, or 
     return files
 
 
+def validate_member_paths(names):
+    """Check the original names before ZipInfo or the host OS normalizes them."""
+    files = set()
+    folders = set()
+    for name in names:
+        parts = name.split('/')
+        for part in parts:
+            stem = part.partition('.')[0].rstrip().upper()
+            if (not part or part.endswith((' ', '.'))
+                    or any(ord(c) < 32 or c in '<>:"|?*' or c == chr(92) for c in part)
+                    or re.fullmatch(r'CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]', stem)):
+                raise ValueError('Invalid package path')
+        key = tuple(unicodedata.normalize('NFC', part).casefold() for part in parts)
+        parents = {key[:i] for i in range(1, len(key))}
+        if key in files or key in folders or parents & files:
+            raise ValueError('Conflicting package paths')
+        folders.update(parents)
+        files.add(key)
+
+
 def package(files, path, name):
     meta=yaml.safe_load(files['SKILL.md'].split('---',2)[1])
     if meta['name']!=name or not meta.get('description') or len(files)>100:
         raise ValueError('Check skill metadata and file count')
+    validate_member_paths(files)
     for key,text in files.items():
-        if Path(key).is_absolute() or '..' in Path(key).parts or chr(92) in key or ':' in key:
-            raise ValueError('Invalid package path')
         if key.endswith('.py'):
             if len(text.encode())>=20000:
                 raise ValueError(f'Split {key}')

@@ -82,3 +82,34 @@ class TemporaryScripts(TestCase):
                     build(folder, 'Free', root)
             self.assertEqual(local.read_bytes(), before)
             self.assertEqual(set(root.iterdir()), {target, local})
+
+    def test_nonportable_members_preserve_last_good_zip(self):
+        files = free_files()
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/'agent.zip'
+            for key in ('Readme.md', 'scripts//notes', './notes', 'notes.', 'notes ',
+                        'aux.txt', 'docs/LPT1.md', 'bad?name', 'bad\0suffix', 'docs/',
+                        'SKILL.md/notes', 'Scripts', 'DOCS/../notes', 'docs/test|file'):
+                with self.subTest(key=key):
+                    path.write_bytes(b'previous')
+                    with self.assertRaises(ValueError):
+                        package({**files, key:'sample'}, path, 'rolelens-free')
+                    self.assertEqual(path.read_bytes(), b'previous')
+
+    def test_member_conflicts_are_order_independent(self):
+        files = free_files()
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/'agent.zip'
+            for first, second in [('docs', 'DOCS/note'), ('café.md', 'cafe\u0301.md')]:
+                for a,b in [(first,second),(second,first)]:
+                    with self.subTest(a=a,b=b), self.assertRaises(ValueError):
+                        package({**files,a:'one',b:'two'}, path, 'rolelens-free')
+            self.assertFalse(path.exists())
+
+    def test_portable_unicode_member(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/'agent.zip'
+            key = 'references/नमूना 01.txt'
+            package({**free_files(),key:'sample'}, path, 'rolelens-free')
+            with ZipFile(path) as archive:
+                self.assertEqual(archive.read(key), b'sample')
