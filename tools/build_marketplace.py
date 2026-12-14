@@ -6,7 +6,7 @@ import ast
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.4.3'
+VERSION = '1.4.4'
 # Use a fixed release stamp, independent of local time and OS.
 ARCHIVE_STAMP = (2026, 12, 14, 6, 30, 0)
 INPUT = '''

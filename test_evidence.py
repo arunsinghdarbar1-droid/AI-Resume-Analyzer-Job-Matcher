@@ -82,6 +82,27 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(result['checks']['education'])
         self.assertFalse(review('Summary\nReviewed academic qualifications')['checks']['education'])
 
+    def test_separate_mentions(self):
+        for sep in ('. ', '; ', ' but ', ' however ', '! '):
+            result = review('Projects\nBuilt SQL reports'+sep+'Python')
+            self.assertEqual(result['evidence']['SQL']['action_line'],2)
+            self.assertNotIn('action_line',result['evidence']['Python'])
+
+    def test_unconfirmed_quantities(self):
+        for tail in ('. Learning Python for 30 users', '; No work with 20 users',
+                     ' but planning to learn Python for 30 users', ', without 20 users'):
+            result = review('Projects\nBuilt SQL reports'+tail)
+            self.assertEqual(result['outcomes'],[])
+            self.assertFalse(result['checks']['measurable_outcome'])
+
+    def test_multiple_actions_on_one_line(self):
+        result = review('Projects\nLearning Java. Built Python, SQL for 50 users. Tested 20 requests')
+        self.assertEqual(result['actions'],[2])
+        self.assertEqual(result['outcomes'],[2])
+        self.assertNotIn('Java',result['evidence'])
+        for skill in ('Python','SQL'):
+            self.assertEqual(result['evidence'][skill]['action_line'],2)
+
     def test_current(self):
         self.assertEqual(duration(['Sept 2024 - Present'], date(2025,1,1))[:2],(.42,5))
 

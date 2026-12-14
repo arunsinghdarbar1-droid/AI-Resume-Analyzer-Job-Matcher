@@ -71,7 +71,7 @@ For a local evidence review independent of the web server, install PyYAML for th
     python tools/build_skill_packages.py
     python -m unittest -v
 
-Extract dist/RoleLens-Free-v1.4.3.zip. Follow its README and try the synthetic resume and job. The builder copies only approved files and validates metadata and archive membership. The agent uses shared Python document parsing and skill recognition. The existing browser matcher remains independent for offline use. The new /review route returns line references and weighted job coverage separately from the legacy /match ranking. Section checks and wording overlap are for self-review only.
+Extract dist/RoleLens-Free-v1.4.4.zip. Follow its README and try the synthetic resume and job. The builder copies only approved files and validates metadata and archive membership. The agent uses shared Python document parsing and skill recognition. The existing browser matcher remains independent for offline use. The new /review route returns line references and weighted job coverage separately from the legacy /match ranking. Section checks and wording overlap are for self-review only.
 
 Use private, trusted documents locally. The helper needs no model or network. A remote assistant may receive context if you share it. Verify redactions and avoid posting private documents in issues. Commercial extensions are outside this repository.
 
@@ -104,10 +104,12 @@ To test locally in a clean checkout with Node 24, install the test dependency wi
 
 Build a resume from saved fields, edit it, then select **Review changes**. Compare the removed and added lines against the generated draft. Review new skill mentions and numbers yourself. The comparison ignores line order, treats repeated lines separately and cannot verify facts. Confirm this version before using **Print / Save PDF**. Editing again clears the confirmation. Changing the target or leaving Studio clears draft text, comparison and coach history. These edits do not change your saved profile.
 
-### Job wording in the 1.4.3 agent review
+### Job wording in the 1.4.4 agent review
 
 The Python review treats mandatory and must-have skills as required (two points), and nice-to-have skills as preferred (one point). Explicitly waived skills are skipped unless also marked preferred. For example, a Python-only resume earns 2/3 for “Python must-have, SQL preferred”. Check mixed priorities and complex alternatives manually. A posting supports up to 20,000 characters and 800 lines. This score measures wording overlap, not hiring odds. The portable browser ranker is separate.
 
 Work experience accepts YYYY-MM ranges such as 2023-01 to 2024-06. Both months count and overlapping months count once. Check uncertain dates manually. Use month precision instead of exact days.
 
 Use a separate heading for Education, Academic Qualifications, Educational Qualifications, Education History or Academics. This keeps study dates out of work experience. Check the detected sections before using estimates.
+
+Keep each action, skill and verified result together. Separate sentences on one line can now have different evidence strength. Line references are hints for manual review.

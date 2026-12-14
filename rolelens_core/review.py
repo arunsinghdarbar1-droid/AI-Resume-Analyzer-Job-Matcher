@@ -129,9 +129,12 @@ INTENT = re.compile(
 POSITIVE = re.compile(r'^\s*(?:i\s+)?(?:built|used|implemented|developed|tested|worked with|proficient in)\b',re.I)
 
 
+CLAUSE = re.compile(r'[;!?]|[.](?=\s)|\b(?:but|however)\b',re.I)
+
+
 def evidence_fragments(line):
     """Carry an intent or negation across a comma list until a fresh claim."""
-    for clause in re.split(r'[;]|[.](?=\s)|\b(?:but|however)\b', line, flags=re.I):
+    for clause in CLAUSE.split(line):
         uncertain = False
         for item in clause.split(','):
             if POSITIVE.search(item):
@@ -194,19 +197,25 @@ def review(resume, job=None):
         line = without_contacts(line)
         if len(line.split())>32:
             long.append(i)
-        if re.match(r'^[\s•*-]*(built|led|created|delivered|reduced|increased|designed|implemented|analyzed|developed|automated|tested)\b', line, re.I):
-            actions.append(i)
-            if re.search(r'\d+(?:\.\d+)?(?:%|x\b| (?:users|hours|records|tests|requests)\b)', line, re.I):
-                metrics.append(i)
-        for phrase in evidence_fragments(line):
-            key = phrase
-            if key not in phrase_hits:
-                phrase_hits[key] = sorted(terms(phrase))
-            for skill in phrase_hits[key]:
-                counts[skill] += 1
-                record = evidence.setdefault(skill, {'line':i, 'section':section})
-                if section in ('experience','projects') and actions and actions[-1]==i:
-                    record.setdefault('action_line',i)
+        # Credit only the skills and outcomes in the same affirmative clause.
+        for clause in CLAUSE.split(line):
+            phrases = list(evidence_fragments(clause))
+            action = phrases and re.match(r'^[\s•*-]*(built|led|created|delivered|reduced|increased|designed|implemented|analyzed|developed|automated|tested)\b', phrases[0], re.I)
+            if action:
+                if actions[-1:] != [i]:
+                    actions.append(i)
+                if re.search(r'\d+(?:\.\d+)?(?:%|x\b| (?:users|hours|records|tests|requests)\b)', ' '.join(phrases), re.I):
+                    if metrics[-1:] != [i]:
+                        metrics.append(i)
+            for phrase in phrases:
+                key = phrase
+                if key not in phrase_hits:
+                    phrase_hits[key] = sorted(terms(phrase))
+                for skill in phrase_hits[key]:
+                    counts[skill] += 1
+                    record = evidence.setdefault(skill, {'line':i, 'section':section})
+                    if section in ('experience','projects') and action:
+                        record.setdefault('action_line',i)
     years, months, date_basis = duration(dates)
     known = set(evidence)
     checks = dict(email=bool(re.search(EMAIL,resume)), phone=bool(re.search(PHONE,DATES.sub('',PERIOD.sub(' ',iso_ranges(resume))))),
