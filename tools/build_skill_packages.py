@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import argparse
+from tempfile import TemporaryDirectory
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,12 +28,15 @@ def validate(path, edition):
 def build(folder, edition, dest):
     dest.mkdir(exist_ok=True,parents=True)
     path = dest/f'RoleLens-{edition}-v1.3.8.zip'
-    with ZipFile(path,'w',ZIP_DEFLATED) as z:
-        for name in CORE:
-            z.write(ROOT/name,name)
-        for name in FILES + (['scripts/career.py','PRO-LICENSE.txt'] if edition=='Pro' else []):
-            z.write(folder/name,name)
-    validate(path,edition)
+    with TemporaryDirectory(dir=dest) as temp:
+        staged = Path(temp)/'candidate.zip'
+        with ZipFile(staged,'w',ZIP_DEFLATED) as z:
+            for name in CORE:
+                z.write(ROOT/name,name)
+            for name in FILES + (['scripts/career.py','PRO-LICENSE.txt'] if edition=='Pro' else []):
+                z.write(folder/name,name)
+        validate(staged,edition)
+        staged.replace(path)
     return path
 
 

@@ -1,11 +1,14 @@
 """Make independently runnable text scripts for temporary-file agent hosts."""
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from tempfile import TemporaryDirectory
 import ast
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = '1.3.8'
+# Preserve the reviewed v1.3.8 member stamp, independent of local time and OS.
+ARCHIVE_STAMP = (2026, 12, 14, 3, 31, 36)
 INPUT = '''
 import argparse
 import json
@@ -85,12 +88,18 @@ def package(files, path, name):
                 if isinstance(node,ast.ImportFrom) and (node.level or node.module in ('analyze','career') or (node.module or '').startswith('rolelens_core')):
                     raise ValueError('Sibling imports are unavailable in temporary scripts')
     path.parent.mkdir(parents=True,exist_ok=True)
-    with ZipFile(path,'w',ZIP_DEFLATED) as z:
-        for key,text in files.items():
-            z.writestr(key,text)
-    with ZipFile(path) as z:
-        if z.testzip() or path.stat().st_size>5000000:
-            raise ValueError('Invalid package')
+    with TemporaryDirectory(dir=path.parent) as temp:
+        staged = Path(temp)/'candidate.zip'
+        with ZipFile(staged,'w') as z:
+            for key,text in files.items():
+                entry = ZipInfo(key, ARCHIVE_STAMP)
+                entry.create_system = 3
+                entry.external_attr = 0o600 << 16
+                z.writestr(entry, text, compress_type=ZIP_DEFLATED)
+        with ZipFile(staged) as z:
+            if z.testzip() or staged.stat().st_size>5000000:
+                raise ValueError('Invalid package')
+        staged.replace(path)
     return path
 
 

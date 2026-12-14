@@ -47,3 +47,38 @@ class TemporaryScripts(TestCase):
             self.assertNotEqual(result.returncode,0)
             self.assertFalse(result.stdout)
             self.assertNotIn(b'Traceback',result.stderr)
+
+    def test_repeatable_archive(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            files = free_files()
+            first = package(files, root/'a.zip', 'rolelens-free')
+            with patch('time.time', return_value=1893456000):
+                second = package(files, root/'b.zip', 'rolelens-free')
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            with ZipFile(first) as z:
+                for member in z.infolist():
+                    self.assertEqual(member.create_system, 3)
+                    self.assertEqual(member.external_attr >> 16, 0o600)
+                    self.assertEqual(member.date_time, (2026, 12, 14, 3, 31, 36))
+
+    def test_failed_validation_preserves_previous_package(self):
+        from unittest.mock import patch
+        from tools.build_skill_packages import ROOT, build
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root/'market.zip'
+            target.write_bytes(b'previous')
+            with patch.object(ZipFile, 'testzip', return_value='invalid'):
+                with self.assertRaises(ValueError):
+                    package(free_files(), target, 'rolelens-free')
+            self.assertEqual(target.read_bytes(), b'previous')
+            folder = ROOT/'agent_skills/rolelens-free'
+            local = build(folder, 'Free', root)
+            before = local.read_bytes()
+            with patch.object(ZipFile, 'testzip', return_value='invalid'):
+                with self.assertRaises(ValueError):
+                    build(folder, 'Free', root)
+            self.assertEqual(local.read_bytes(), before)
+            self.assertEqual(set(root.iterdir()), {target, local})
