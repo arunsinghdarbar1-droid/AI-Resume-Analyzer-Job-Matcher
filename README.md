@@ -115,3 +115,5 @@ Use a separate heading for Education, Academic Qualifications, Educational Quali
 Keep each action, skill and verified result together. Separate sentences on one line can now have different evidence strength. Line references are hints for manual review.
 
 Decorated headings such as **Education**, Academic Details and Work History are recognized. Put headings on separate lines or before a colon. Check custom labels and date estimates manually.
+
+Local skill ZIPs use fixed timestamps, owner-only ZIP permission metadata and LF text. Compare archive hashes using the same Python and compression library versions. A rebuild of an earlier timestamped archive may change its hash even if every extracted file matches. Keep each archive with its own checksum manifest.

@@ -1,6 +1,6 @@
 """Build the public distribution or add a separately maintained private edition."""
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import argparse
 from tempfile import TemporaryDirectory
 import yaml
@@ -31,10 +31,23 @@ def build(folder, edition, dest):
     with TemporaryDirectory(dir=dest) as temp:
         staged = Path(temp)/'candidate.zip'
         with ZipFile(staged,'w',ZIP_DEFLATED) as z:
-            for name in CORE:
-                z.write(ROOT/name,name)
-            for name in FILES + (['scripts/career.py','PRO-LICENSE.txt'] if edition=='Pro' else []):
-                z.write(folder/name,name)
+            members = FILES + (['scripts/career.py','PRO-LICENSE.txt'] if edition=='Pro' else [])
+            total = 0
+            for base, names in ((ROOT, CORE), (folder, members)):
+                for name in names:
+                    source = base/name
+                    if not source.is_file() or source.resolve() != base.resolve()/name:
+                        raise ValueError('Expected a regular file within the source folder')
+                    with source.open('rb') as stream:
+                        data = stream.read(500001-total)
+                    total += len(data)
+                    if total > 500000:
+                        raise ValueError('Package inputs exceed the size limit')
+                    # Only text files are allowlisted. Ignore checkout metadata and CRLF.
+                    entry = ZipInfo(name, (2026, 12, 14, 6, 30, 0))
+                    entry.create_system = 3
+                    entry.external_attr = 0o600 << 16
+                    z.writestr(entry, data.replace(b'\r\n', b'\n'), compress_type=ZIP_DEFLATED)
         validate(staged,edition)
         staged.replace(path)
     return path

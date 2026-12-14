@@ -1,6 +1,8 @@
 from io import BytesIO
 from pathlib import Path
 import json
+import shutil
+import os
 import subprocess
 import sys
 import tempfile
@@ -178,6 +180,32 @@ class Agent(unittest.TestCase):
             self.assertIn(b'50%',html)
             self.assertNotIn(b'Built Python tools',html)
             self.assertEqual(set(inputs.iterdir()),{cv,inputs/'job.txt'})
+
+    def test_repeatable_local_zip(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = shutil.copytree(ROOT/'agent_skills/rolelens-free',root/'fresh copy')
+            original = build(folder,'Free',root).read_bytes()
+            doc = folder/'README.md'
+            doc.write_bytes(doc.read_bytes().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'))
+            os.utime(doc,(1600000000,1600000000))
+            current = build(folder,'Free',root)
+            self.assertEqual(original,current.read_bytes())
+            with ZipFile(current) as z:
+                for item in z.infolist():
+                    self.assertEqual(item.date_time,(2026,12,14,6,30,0))
+                    self.assertEqual(item.external_attr >> 16,0o600)
+
+    def test_oversize_preserves_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = shutil.copytree(ROOT/'agent_skills/rolelens-free',root/'copy')
+            out = build(folder,'Free',root)
+            original = out.read_bytes()
+            (folder/'README.md').write_bytes(b'x'*500001)
+            with self.assertRaises(ValueError):
+                build(folder,'Free',root)
+            self.assertEqual(out.read_bytes(),original)
 
     def test_zip(self):
         with tempfile.TemporaryDirectory() as d:
