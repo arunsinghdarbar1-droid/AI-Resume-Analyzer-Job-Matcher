@@ -106,6 +106,56 @@ def check_layouts(page):
     print("Passed inline TXT, manual DOCX breaks, keyboard undo and 320px navigation")
 
 
+def check_tabs(browser, url):
+    """A stale view must never restore a deleted vault or remove a newer one."""
+    with browser.new_context() as context:
+        first,second=context.new_page(),context.new_page()
+        def signin(page,create=False):
+            page.goto(url)
+            if create:
+                page.click('#toggle')
+                page.fill('#person','Synthetic Tester')
+            page.fill('#user','tabs@example.invalid')
+            page.fill('#password','testing-only-1234')
+            page.click('#submit')
+            page.click('#skip')
+        def remove(page):
+            page.click("#profileNav")
+            page.once('dialog',lambda d:d.accept())
+            page.click('#remove')
+            page.wait_for_selector('#user')
+        def edit(page):
+            page.fill('#p_skills','Python, SQL')
+            page.click('#match')
+            page.wait_for_function("view==='jobs'")
+        signin(first,True)
+        signin(second)
+        first.evaluate("localStorage.setItem('unrelated','synthetic')")
+        assert second.is_visible('#workspace')
+        edit(first)
+        second.wait_for_selector('#autherror:has-text("another tab")')
+        # Delay storage events, emulating a suspended tab that has stale data.
+        second.add_init_script("addEventListener('storage',e=>e.stopImmediatePropagation(),true)")
+        signin(second)
+        assert second.input_value('#p_skills')=='Python, SQL'
+        first.evaluate("save()")
+        remove(second)
+        assert first.evaluate("localStorage.getItem(account)===vaultSnapshot")
+        signin(second)
+        remove(first)
+        second.fill('#p_skills','Stale marker')
+        second.click('#match')
+        second.wait_for_selector('#autherror:has-text("another tab")')
+        assert first.evaluate("Object.keys(localStorage).join()==='unrelated'")
+        signin(first,True)
+        normal=context.new_page()
+        signin(normal)
+        remove(first)
+        normal.wait_for_selector('#autherror:has-text("another tab")')
+        assert normal.evaluate("Object.keys(localStorage).join()==='unrelated'")
+    print('Passed cross-tab update, stale deletion, stale save, active deletion and unrelated storage checks')
+
+
 def check(browser, url):
     page = browser.new_page()
     page.set_default_timeout(10000)
@@ -362,6 +412,8 @@ if __name__ == "__main__":
                 sleep(.5)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+            check_tabs(browser,url)
+            check_tabs(browser,Path("RoleLens-Pro.html").resolve().as_uri())
             check(browser,url)
             check(browser,Path("RoleLens-Pro.html").resolve().as_uri())
             browser.close()

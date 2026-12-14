@@ -224,7 +224,8 @@ async function connectCloud(){
   if(guest||account!==id||!confirm('Replace cloud backup with this saved encrypted profile?'))return;
   try{
    await queue;
-   const vault=JSON.parse(localStorage.getItem(id));
+   checkVault(id);
+   const vault=JSON.parse(vaultSnapshot);
    if(!vault?.data)throw Error();
    const response=await fetch(url,{method:'POST',headers:{...headers,Prefer:'resolution=merge-duplicates'},body:JSON.stringify({owner:user.id,vault})});
    if(!response.ok)throw Error();
@@ -236,7 +237,9 @@ async function connectCloud(){
   if(!response.ok)throw Error();
   const [row]=await response.json();
   if(row?.vault?.data&&confirm('Restore this Google account’s encrypted backup to this browser?')){
-   localStorage.setItem(id,JSON.stringify(row.vault));
+   await vaultLock(id,()=>{
+    if(localStorage.getItem(id)===null)localStorage.setItem(id,JSON.stringify(row.vault));
+   });
   }
  }
  const exists=!!localStorage.getItem(id);

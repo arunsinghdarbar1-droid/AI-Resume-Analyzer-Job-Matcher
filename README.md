@@ -26,6 +26,8 @@ These scores measure wording, not hiring odds. Verify inferred fields, particula
 
 ## Privacy
 
+Use one tab per local profile. Saving changes or deleting that profile signs out other open copies in the same browser storage area. Unsaved edits there can be lost. Web Locks serialize writes where supported. Other browsers have a last-moment record check only. A local deletion leaves any separate cloud backup and downloaded files intact.
+
 Local accounts encrypt profile data and resume text with AES-GCM and a PBKDF2-derived key. This is a single-device personal app, not a hosted identity provider. No email verification or password reset. Use a unique password and a trusted device. Clearing site data may erase access. The local server and portable version use separate browser storage. Demo data lasts until reload. Use Delete local account to remove the stored record. Avoid printing private information on shared devices. Never commit real resumes or expose the server publicly.
 
 ## Tests
