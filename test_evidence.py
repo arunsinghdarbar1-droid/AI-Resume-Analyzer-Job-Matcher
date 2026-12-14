@@ -45,6 +45,27 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result['years_approx'],1.25)
         self.assertFalse(result['checks']['phone'])
 
+    def test_iso_ranges(self):
+        for sep in (' - ', '–', '—', ' TO ', '-'):
+            result = review('Work Experience\n2023-01'+sep+'2024-06')
+            self.assertEqual(result['experience_months'],18)
+            self.assertFalse(result['checks']['phone'])
+        self.assertTrue(review('Phone: 555 555 0111\nExperience\n2023-01 - 2024-06')['checks']['phone'])
+        self.assertIsNone(review('Education\n2023-01 - 2024-06')['experience_months'])
+
+    def test_iso_overlap_and_current(self):
+        for end in ('Present','CURRENT'):
+            self.assertEqual(duration(['2024-12 to '+end,'Nov 2024 - Dec 2024'],
+                                      date(2025,1,1)),(.25,3,'inclusive_calendar_months'))
+        self.assertEqual(duration(['01-2023-06-2024'])[1],18)
+
+    def test_iso_unreliable(self):
+        for span in ('2023-13 - 2024-06','2023-01 to 2024-00','2022 - 2023-05',
+                     '2024-06 – 2024-01','2024-01 to 2026-01','2020-01-01 - 2024-12-31'):
+            with self.subTest(span=span):
+                self.assertEqual(duration(['Mar 2020 - Apr 2020',span], date(2025,1,1)),
+                                 (None,None,'verify_dates'))
+
     def test_current(self):
         self.assertEqual(duration(['Sept 2024 - Present'], date(2025,1,1))[:2],(.42,5))
 

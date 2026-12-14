@@ -81,12 +81,19 @@ def month_id(month, year):
     return int(year)*12 + n - 1
 
 
+def iso_ranges(text):
+    # Normalize paired month endpoints only. Never truncate a day-level date.
+    return re.sub(rf'(?<!\d-)\b({YEAR})-(\d\d)[ \t]*(?:[-–—]|to)[ \t]*(?:({YEAR})-(\d\d)|(present|current))\b(?!-\d)',
+                  lambda m: f'{m[2]}/{m[1]} - '+(m[5] or f'{m[4]}/{m[3]}'),text,flags=re.I)
+
+
 def duration(lines, today=None):
     """Count covered calendar months once, even across overlapping roles."""
     today = today or date.today()
     current = today.year*12 + today.month - 1
     intervals, years, uncertain = [], set(), False
     for line in lines:
+        line = iso_ranges(line)
         for m in PERIOD.finditer(line):
             start = month_id(m[1],m[2])
             stop = current if m[5] else month_id(m[3],m[4])
@@ -94,7 +101,10 @@ def duration(lines, today=None):
                 intervals.append((start,stop+1))
             else:
                 uncertain = True
-        for start,end in DATES.findall(PERIOD.sub('',line)):
+        rest = PERIOD.sub(' ',line)
+        if re.search(rf'\b(?:{YEAR}-\d\d|\d\d/{YEAR})\b',rest):
+            uncertain = True
+        for start,end in DATES.findall(rest):
             stop = int(end) if end.isdigit() else today.year
             if int(start)<stop<=today.year:
                 years.update(range(int(start),stop))
@@ -199,7 +209,7 @@ def review(resume, job=None):
                     record.setdefault('action_line',i)
     years, months, date_basis = duration(dates)
     known = set(evidence)
-    checks = dict(email=bool(re.search(EMAIL,resume)), phone=bool(re.search(PHONE,DATES.sub('',PERIOD.sub('',resume)))),
+    checks = dict(email=bool(re.search(EMAIL,resume)), phone=bool(re.search(PHONE,DATES.sub('',PERIOD.sub(' ',iso_ranges(resume))))),
                   skills='skills' in spans, education='education' in spans,
                   work_sample=bool({'projects','experience'} & spans.keys()), action=bool(actions),
                   measurable_outcome=bool(metrics), concise_lines=not long)
