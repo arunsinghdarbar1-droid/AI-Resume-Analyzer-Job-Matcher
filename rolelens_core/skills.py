@@ -21,15 +21,19 @@ CONTEXT = {
 }
 
 
-def skills(text):
-    found = set()
-    text = " ".join(text.split())
+def compile_terms():
     for term in TERMS:
         names = [term] + ALIASES.get(term, [])
         pattern = CONTEXT.get(term) or "|".join(map(re.escape, names))
-        if re.search(r"(?<![\w+#])(?:" + pattern + r")(?![\w+#])", text, re.I):
-            found.add(term)
-    return found
+        yield term, re.compile(r"(?<![\w+#])(?:" + pattern + r")(?![\w+#])", re.I)
+
+
+PATTERNS = tuple(compile_terms())
+
+
+def skills(text):
+    text = " ".join(text.split())
+    return {term for term, pattern in PATTERNS if pattern.search(text)}
 
 
 def evidence(resume, terms):

@@ -6,7 +6,7 @@ async function post(path,data={}){
  return response.json();
 }
 $('edition').textContent=serverMode?'Use saved details to prepare for an opening.':'Portable edition · Start.bat unlocks live boards, local AI, OCR and configured cloud accounts.';
-for(const id of ['fetchJobs','ai','jobFilter','board'])$(id).disabled=!serverMode;
+for(const id of ['fetchJobs','ai','jobFilter','board','jobAge','jobType','remoteOnly'])$(id).disabled=!serverMode;
 $('scanLabel').hidden=!serverMode;
 $('scan').onchange=async()=>{
  const f=$('scan').files[0];
@@ -19,6 +19,28 @@ $('scan').onchange=async()=>{
  finally{importing=false;$('match').disabled=false}
 };
 let round=0,live=[],liveBoard='';
+const practiceRows=new Map();
+function practiceSummary(){
+ const items=[...practiceRows.values()].sort((a,b)=>a.number-b.number);
+ $('practiceExport').disabled=!items.length;
+ $('practiceSummary').textContent=items.length+' / 4 reviewed · '+items.filter(i=>i.checked).length+' mention verification';
+ return items;
+}
+function clearPractice(){
+ practiceRows.clear();round=0;question();practiceSummary();
+}
+$('practiceClear').onclick=()=>{clearPractice();$('answer').focus()};
+$('practiceExport').onclick=()=>{
+ const items=practiceSummary();
+ if(!items.length)return;
+ const lines=['RoleLens | Interview practice',items.length+' of 4 prompts reviewed',
+  'Wording cues only. Check technical claims against a working example.'];
+ for(const item of items)lines.push('',item.number+'. '+item.topic+' · '+item.words+' words',item.feedback);
+ const link=document.createElement('a');
+ link.download='RoleLens-practice.txt';
+ link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
 const target=()=>roleByTitle($('aim').value);
 function openStudio(){
  matches=rank(source(),$('custom').value);
@@ -30,7 +52,7 @@ function openStudio(){
 }
 function resetPractice(){
  auditVersion++;$("auditResult").replaceChildren();
- round=0;$('paper').hidden=true;$('letter').value='';question();
+ clearDraft();$('letter').value='';clearPractice();
 }
 $('aim').onchange=resetPractice;
 function question(){
@@ -43,12 +65,31 @@ function question(){
  $('answer').value='';$('feedback').textContent='';
 }
 $('nextQ').onclick=()=>{round=(round+1)%4;question()};
+$('answer').oninput=()=>{
+ $('feedback').textContent='';
+ if(practiceRows.delete(round))practiceSummary();
+};
 $('review').onclick=()=>{
  const a=$('answer').value.trim(),tips=[];
- if(a.split(/\s+/).length<20)tips.push('Add the situation and your responsibility.');
+ const words=a?a.split(/\s+/).length:0;
+ if(words<3||a.length>5000){$('feedback').textContent='Enter at least three words and up to 5,000 characters.';return}
+ if(words<20)tips.push('Add the situation and your responsibility.');
  if(!/\bI\s+\w+/i.test(a))tips.push('Describe your own action.');
- if(!/\d|result|improved|reduced|learned/i.test(a))tips.push('Explain the outcome with evidence.');
- $('feedback').textContent=tips.join(' ')||'Action and outcome cues found. Check accuracy and rehearse aloud.';
+ if(!/\b(?:result|improved|reduced|learned|passed|increased|saved|resolved)\b/i.test(a))tips.push('Explain the outcome with evidence.');
+ const questionTip=[
+  'What did you personally change, and how did you measure it?',
+  'Which failure case did you test, and what was the expected output?',
+  'Which alternative did you reject, and why?',
+  'What would you do differently next time?'
+ ][round];
+ const checked=/\b(?:tested|checked|verified|validated|compared|measured)\b/i.test(a)&&
+  !/\b(?:never|not|haven't|didn't)\s+(?:\w+\s+)?(?:test|check|verif|validat|compar|measur)\w*/i.test(a);
+ if(!checked)tips.push('Describe how you verified your claim.');
+ if(words>180)tips.push('Try a shorter version with one main decision.');
+ $('feedback').textContent=(tips.join(' ')||'Structure cues found.')+' Follow-up: '+questionTip+' Verify technical details independently.';
+ practiceRows.set(round,{number:round+1,topic:['Project','Quality checks','Trade-offs','Setback'][round],
+  words,checked,feedback:$('feedback').textContent});
+ practiceSummary();
 };
 function tipsFor(q,r){
  if(/interview/i.test(q))return $('prompt').textContent+' Use situation, task, action and result.';
@@ -56,7 +97,7 @@ function tipsFor(q,r){
  return plan(r).join(' ');
 }
 async function askCoach(ai){
- const q=$('ask').value.trim(),r=target();
+ const q=$('ask').value.trim(),r=target(),version=draftVersion;
  if(!q)return notice('Enter a question.');
  const log=$('chatLog');
  add(log,'p',q);$('ask').value='';
@@ -65,16 +106,75 @@ async function askCoach(ai){
  try{
   const context=[r.title,'Matched '+r.matched.join(', '),'Gaps '+r.missing.join(', ')].join('\n');
   let message=ai?await post('/coach',{prompt:context+'\n'+q}):tipsFor(q,r);
-  if(ai&&/resume|draft/i.test(q)&&$('draft').value&&confirm('Send the editable draft to local Ollama for a rewrite?')){
+  if(version!==draftVersion||view!=='studio'){reply.remove();return}
+  if(ai&&/resume|draft/i.test(q)&&!$('paper').hidden&&$('draft').value&&confirm('Send the editable draft to local Ollama for a rewrite?')){
    message=await post('/coach',{prompt:'Rewrite this resume concisely. Keep all facts unchanged. '+q+'\n'+$('draft').value});
   }
+  if(version!==draftVersion||view!=='studio'){reply.remove();return}
   reply.textContent=message;
  }catch{reply.textContent='Ollama unavailable. Quick tips · '+tipsFor(q,r)}
  finally{$('ai').disabled=!serverMode;log.scrollTop=log.scrollHeight}
 }
 $('ai').onclick=()=>askCoach(true);
 $('guide').onclick=()=>askCoach(false);
+let originalDraft='',reviewedDraft=null,draftVersion=0;
+function invalidateReview(){
+ draftVersion++;
+ reviewedDraft=null;
+ $('draftVerified').checked=false;
+ $('printDraft').disabled=true;
+ $('draftReview').hidden=true;
+ $('draftDetails').open=false;
+ $('draftSummary').replaceChildren();
+ $('draftDiff').replaceChildren();
+}
+function clearDraft(){
+ invalidateReview();
+ originalDraft=$('draft').value='';
+ $('paper').hidden=true;
+ $('chatLog').replaceChildren();$('ask').value='';
+}
+$('draft').oninput=invalidateReview;
+function draftChanges(before,after){
+ const lines=text=>text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ const difference=(a,b)=>{
+  const counts=new Map();
+  for(const item of b)counts.set(item,(counts.get(item)||0)+1);
+  return a.filter(item=>{
+   if(!counts.get(item))return true;
+   counts.set(item,counts.get(item)-1);
+   return false;
+  });
+ };
+ const numbers=text=>text.match(/\d+(?:[.,]\d+)*%?/g)||[];
+ const added=difference(lines(after),lines(before)),removed=difference(lines(before),lines(after));
+ return {added,removed,terms:difference(skills(after),skills(before)),
+         figures:difference(numbers(added.join(' ')),numbers(removed.join(' ')))};
+}
+$('checkDraft').onclick=()=>{
+ invalidateReview();
+ const text=$('draft').value;
+ if(!text.trim()||text.length>60000)return notice('Use a draft of 1 to 60,000 characters.');
+ const {added,removed,terms,figures}=draftChanges(originalDraft,text);
+ const summary=$('draftSummary');
+ add(summary,'p',added.length+' new or edited lines · '+removed.length+' removed or replaced lines. Compare with the generated draft and verify each claim.');
+ if(terms.length)add(summary,'p','Check new skill mentions: '+terms.join(', '));
+ if(figures.length)add(summary,'p','Check new numbers: '+figures.slice(0,12).join(', ')+(figures.length>12?' …':''));
+ for(const [label,rows] of [['Before',removed],['After',added]]){
+  add($('draftDiff'),'strong',label);
+  add($('draftDiff'),'p',rows.join('\n')||'No changed lines.');
+ }
+ reviewedDraft=text;
+ $('draftReview').hidden=false;
+ summary.focus();
+};
+function approvedDraft(){
+ return !$('paper').hidden&&$('draftVerified').checked&&reviewedDraft===$('draft').value;
+}
+$('draftVerified').onchange=()=>{$('printDraft').disabled=!approvedDraft()};
 $('compose').onclick=()=>{
+ if(!$('paper').hidden&&$('draft').value!==originalDraft&&!confirm('Replace your edits with a new draft from saved fields?'))return;
+ invalidateReview();
  const r=target();
  const lines=[profile.name,profile.headline,[profile.city,profile.email,profile.phone].filter(Boolean).join(' · '),
  [profile.linkedin,profile.github,profile.portfolio].filter(Boolean).join(' | ')];
@@ -82,9 +182,10 @@ $('compose').onclick=()=>{
  for(const k of ['summary','skills','experience','projects','education','certifications','languages']){
   if(profile[k])lines.push('\n'+k.toUpperCase(),profile[k]);
  }
- $('draft').value=lines.filter(Boolean).join('\n');$('paper').hidden=false;
+ $('draft').value=lines.filter(Boolean).join('\n');originalDraft=$('draft').value;$('paper').hidden=false;
 };
 $('printDraft').onclick=()=>{
+ if(!approvedDraft())return notice('Review and confirm the current draft first.');
  const w=window.open('','_blank');
  if(!w)return notice('Allow popups for print preview.');
  w.opener=null;w.document.title='Resume';
@@ -102,26 +203,46 @@ $('referral').onclick=()=>{
 };
 $('fetchJobs').onclick=async()=>{
  const board=$('board').value.trim();
+ clearTimeout(filterTimer);
+ liveBoard='';
  $('fetchJobs').disabled=true;$('jobStatus').textContent='Fetching postings…';$('liveRows').replaceChildren();live=[];
  try{
   live=await post('/jobs',{board});liveBoard=board;showJobs();
  }catch{$('jobStatus').textContent='Board unavailable. Check the slug or paste a posting under Jobs.'}
  finally{$('fetchJobs').disabled=false}
 };
-$('jobFilter').oninput=showJobs;
+let filterTimer;
+$('jobFilter').oninput=()=>{clearTimeout(filterTimer);filterTimer=setTimeout(showJobs,200)};
+for(const id of ['jobType','jobAge','remoteOnly'])$(id).onchange=showJobs;
 function showJobs(){
  const q=$('jobFilter').value.trim().toLowerCase(),root=$('liveRows');
  root.replaceChildren();
- const rows=live.filter(j=>(j.title+' '+j.location).toLowerCase().includes(q)).slice(0,50);
+ if(!liveBoard)return;
+ const type=$('jobType').value,days=Number($('jobAge').value);
+ const today=Date.parse(new Date().toISOString().slice(0,10));
+ const filtered=live.filter(j=>{
+  if(!(j.title+' '+j.location+' '+j.text+' '+(j.departments||[]).join(' ')).toLowerCase().includes(q))return false;
+  if(type==='intern'&&!/\bintern(?:ship)?s?\b/i.test(j.title))return false;
+  if(type==='junior'&&!/\b(?:junior|entry[ -]level|freshers?|new grad(?:uate)?s?)\b/i.test(j.title))return false;
+  if($('remoteOnly').checked){
+   const mode=/\b(?:remote|wfh|work[ -]from[ -]home)\b/i;
+   if(!mode.test(j.location)||/\b(?:no|not|non)(?: fully)?[ -]+(?:remote|wfh|work[ -]from[ -]home)\b|\b(?:remote|wfh|work[ -]from[ -]home)\s+(?:is )?(?:unavailable|not (?:available|allowed|offered|supported|possible))\b|\b(?:hybrid|on[ -]?site)\b/i.test(j.location))return false;
+  }
+  const age=(today-Date.parse(j.updated))/86400000;
+  return !days||(age>=0&&age<days);
+ });
+ const rows=filtered.slice(0,50);
  const resume=source();
  const results=rows.map(j=>{
   const body=j.title+'\n'+j.text;
   return {j,body,r:rank(resume,body).find(r=>r.title===customTitle)};
  }).sort((a,b)=>b.r.score-a.r.score);
- $('jobStatus').textContent=liveBoard+' · '+live.length+' fetched. Top 10 of first '+rows.length+' filtered postings. Verify location and availability.';
+ $('jobStatus').textContent=liveBoard+' · '+live.length+' unique · '+filtered.length+' fit filters · '+Math.min(10,rows.length)+' shown from '+rows.length+' evaluated. Latest updates first before ranking. Dates indicate updates only.';
  for(const {j,body,r} of results.slice(0,10)){
   const card=add(root,'div','','line-item');
-  add(card,'strong',j.title+' · '+r.score+'%');add(card,'p',j.location);
+  add(card,'strong',j.title+' · '+r.score+'%');add(card,'p',(j.location||'Location unknown')+' · '+(j.updated?'Updated '+j.updated:'Update date unknown'));
+  if(j.departments?.length)add(card,'p','Department · '+j.departments.join(', '));
+  add(card,'small','Greenhouse · '+liveBoard+(j.retrieved?' · Retrieved '+j.retrieved+' UTC':''));
   const link=add(card,'a','View posting ↗');link.href=j.url;link.target='_blank';link.rel='noopener noreferrer';
   add(card,'button','Analyze').onclick=()=>{$('custom').value=body;focusTitle=customTitle;navigate('lab')};
   add(card,'button','Track').onclick=()=>{navigate('track');editEntry({company:liveBoard,position:j.title,listingUrl:j.url,listingBody:body})};
@@ -163,7 +284,8 @@ async function connectCloud(){
   if(guest||account!==id||!confirm('Replace cloud backup with this saved encrypted profile?'))return;
   try{
    await queue;
-   const vault=JSON.parse(localStorage.getItem(id));
+   checkVault(id);
+   const vault=JSON.parse(vaultSnapshot);
    if(!vault?.data)throw Error();
    const response=await fetch(url,{method:'POST',headers:{...headers,Prefer:'resolution=merge-duplicates'},body:JSON.stringify({owner:user.id,vault})});
    if(!response.ok)throw Error();
@@ -175,7 +297,9 @@ async function connectCloud(){
   if(!response.ok)throw Error();
   const [row]=await response.json();
   if(row?.vault?.data&&confirm('Restore this Google account’s encrypted backup to this browser?')){
-   localStorage.setItem(id,JSON.stringify(row.vault));
+   await vaultLock(id,()=>{
+    if(localStorage.getItem(id)===null)localStorage.setItem(id,JSON.stringify(row.vault));
+   });
   }
  }
  const exists=!!localStorage.getItem(id);

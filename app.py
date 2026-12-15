@@ -3,9 +3,9 @@ from services import service
 import base64
 import json
 from rolelens_core.skills import evidence, skills
-from rolelens_core.review import review
+from rolelens_core.review import review, without_contacts, evidence_fragments, claim_lines
 from rolelens_core.parser import parse
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -26,15 +26,18 @@ def rank(resume, custom=""):
     jobs = dict(ROLES)
     if custom.strip():
         jobs["Your job description"] = custom.strip()
+    resume = '\n'.join(' '.join(evidence_fragments(line))
+                       for line in claim_lines(without_contacts(resume).splitlines()))
     known = skills(resume)
     locations = evidence(resume, known)
     rows = []
     # Fit each pair separately so adding a custom role does not change other scores.
     for title, description in jobs.items():
-        needed = skills(description)
+        clean = without_contacts(description)
+        needed = skills(clean)
         try:
             vectors = TfidfVectorizer(ngram_range=(1, 2), stop_words="english",
-                                      sublinear_tf=True).fit_transform([resume, description])
+                                      sublinear_tf=True).fit_transform([resume, clean])
             similarity = float((vectors[0] @ vectors[1].T)[0, 0])
         except ValueError:
             similarity = 0
@@ -109,5 +112,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print("RoleLens running at http://127.0.0.1:8765", flush=True)
-    HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+    import argparse
+    from local_server import run
+
+    parser = argparse.ArgumentParser(description="Run RoleLens on loopback.")
+    parser.add_argument("--open-browser", action="store_true", help="Open the local page after startup")
+    raise SystemExit(run(Handler, launch=parser.parse_args().open_browser))

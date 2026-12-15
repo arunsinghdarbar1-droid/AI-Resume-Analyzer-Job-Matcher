@@ -2,6 +2,7 @@
 import unittest
 
 from app import rank, skills
+from test_evidence import CLAIMS
 
 # Resume, expected first role. The browser has six additional roles.
 COMMON = [
@@ -34,6 +35,9 @@ TERMS = [
 ]
 # Resume, posting, matched, missing.
 CUSTOM = [
+    (text,"Python and SQL",expected,sorted({"SQL","Python"}-set(expected)))
+    for text,expected in CLAIMS
+] + [
     ("Managed go-live support with SQL", "Go developer with SQL", ["SQL"], ["Go"]),
     ("Built Node.js services", "JS and Node.js", ["Node.js"], ["JavaScript"]),
     ("Built Python3 tools on K8s", "Python and Kubernetes", ["Python", "Kubernetes"], []),

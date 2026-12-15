@@ -25,7 +25,7 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 <small>Local accounts only. Use a unique password. Your encrypted profile stays in this browser at this file location. No password recovery or cloud sync.</small>
 </form></div></div>
 <div id="welcome" class="welcome" hidden><div><span class="mark"></span><h1>Welcome to RoleLens,<span class="mint" id="hello"></span></h1><button id="skip">Continue →</button></div></div>
-<div id="workspace" hidden><header><nav class="between"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="labNav" class="ghost">Match lab</button><button id="trackNav" class="ghost">Tracker</button><button id="studioNav" class="ghost">Studio</button><button class="ghost" aria-pressed="false" id="theme">Dark mode</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
+<div id="workspace" hidden><header><nav class="between" aria-label="Career workspace"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="labNav" class="ghost">Match lab</button><button id="trackNav" class="ghost">Tracker</button><button id="studioNav" class="ghost">Studio</button><button class="ghost" aria-pressed="false" id="theme">Dark mode</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
 <main><div id="profileView" class="appear">
 <div class="banner"><small id="step">01 / PROFILE</small><h1 class="name" id="greet"></h1><p>Start with your resume or enter your details. Check the suggested fields before saving.</p></div>
 <div class="profile"><aside class="box"><h2>Resume import</h2>
@@ -86,19 +86,29 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
  <div class="work-grid">
   <div class="stack">
    <section class="box"><h2>Resume builder</h2>
-    <p>Build from saved fields. Review your details before printing or saving a PDF.</p>
+    <p>Build from saved fields. Edits stay in this view only. Changing roles or leaving Studio clears this draft.</p>
     <label>Target role<select id="aim"></select></label>
     <button id="auditResume">Review evidence</button>
     <div id="auditResult" role="status"></div>
     <button id="compose" class="primary">Build resume</button>
     <div id="paper" hidden><label>Editable draft<textarea id="draft" rows="12"></textarea></label>
-    <button id="printDraft">Print / Save PDF</button></div>
+    <button id="checkDraft">Review changes</button>
+    <div id="draftReview" hidden>
+     <div id="draftSummary" role="status" tabindex="-1"></div>
+     <details id="draftDetails"><summary>Compare changed lines</summary><div id="draftDiff"></div></details>
+     <label class="draft-check"><input type="checkbox" id="draftVerified">I checked the facts, dates, skills and contact details in this version.</label>
+    </div>
+    <button id="printDraft" disabled>Print / Save PDF</button></div>
    </section>
    <section class="box"><h2>Mock interview</h2>
     <p id="prompt" aria-live="polite"></p>
-    <label>Your answer<textarea id="answer" rows="4"></textarea></label>
+    <label>Your answer<textarea id="answer" rows="4" maxlength="5000" autocomplete="off"></textarea></label>
     <button id="review">Review structure</button> <button id="nextQ">Next question</button>
     <p id="feedback" role="status"></p>
+    <div id="practiceSummary" aria-live="polite"></div>
+    <button id="practiceExport" disabled>Download practice report</button>
+    <button id="practiceClear">Clear practice</button>
+    <p class="muted">Reports include practice cues and follow-ups only. Changing roles or reopening Studio clears this session.</p>
    </section>
    <section class="box"><h2>Career coach</h2>
     <p>Ask about skills, projects or interviews. Local AI uses Ollama on this computer.</p>
@@ -109,10 +119,15 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
   </div>
   <div class="stack">
    <section class="box"><h2>Company openings</h2>
-    <p>Fetch public Greenhouse postings. Only the board slug goes to Greenhouse. Scores use your saved profile.</p>
+    <p>Fetch public Greenhouse postings. The lookup sends the board slug and connection metadata to Greenhouse. Your profile stays local. Up to 500 postings are checked and the first 50 filtered results are ranked.</p>
     <label>Board slug<input id="board" value="stripe" maxlength="70"></label>
     <button id="fetchJobs" class="primary">Fetch openings</button>
-    <label>Filter by role or location<input id="jobFilter" type="search"></label>
+    <label>Title, skill, department or location<input id="jobFilter" type="search" maxlength="80"></label>
+    <div class="board-tools">
+    <label>Role type<select id="jobType"><option value="">All roles</option><option value="intern">Internships</option><option value="junior">Entry level</option></select></label>
+    <label>Last updated<select id="jobAge"><option value="">Any date</option><option value="7">Past 7 days</option><option value="30">Past 30 days</option></select></label>
+    </div>
+    <label><input type="checkbox" id="remoteOnly"> Remote only (excludes hybrid and on-site labels)</label>
     <p id="jobStatus" role="status"></p><div id="liveRows"></div>
    </section>
    <section class="box"><h2>Referral request</h2>
@@ -131,9 +146,14 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 <div id="trackView" hidden class="appear">
   <div class="banner between">
     <div class="lead"><small>Application tracker</small><h1>Follow up on time</h1><p>Keep your own list of real openings, next steps and deadlines. Nothing is submitted automatically.</p></div>
-    <button id="downloadCSV">Export CSV</button><button id="newEntry">+ Add opening</button>
+    <button id="downloadStatus" title="Export stages and dates only">Status CSV</button>
+    <button id="downloadCSV">Full CSV</button><button id="newEntry">+ Add opening</button>
   </div>
   <div id="trackStats" class="stats-grid"></div>
+  <section class="box pipeline" aria-labelledby="pipeTitle">
+   <h2 id="pipeTitle">Application progress</h2><p id="pipeNote"></p>
+   <div id="pipeBars"></div>
+  </section>
   <div class="work-grid">
     <section class="box"><h2>My applications</h2>
       <div class="toolbar"><input id="findEntry" type="search" placeholder="Role or company" aria-label="Search applications"><select id="filterStage" aria-label="Stage filter"></select></div>
@@ -174,7 +194,11 @@ Object.assign(patterns, {
   "Python": "(?<![\\w+#])(?:Python(?:3(?:\\.\\d+)?)?)(?![\\w+#])",
   "Kubernetes": "(?<![\\w+#])(?:Kubernetes|K8s)(?![\\w+#])"
 });
+function withoutContacts(text){
+ return text.replace(/\b(?:https?:\/\/|www\.)\S+|[^\s@,;:]{1,128}@[^\s@,;:]{1,253}\.\w{1,64}/gi,' ');
+}
 function skills(text){
+ text=withoutContacts(text);
  return Object.keys(patterns).filter(t=>new RegExp(patterns[t],'i').test(text.replace(/\s+/g,' ')))
 }
 function counts(s){
@@ -192,12 +216,41 @@ function similarity(a,b){
  }
  return ab/Math.sqrt(aa*bb)||0
 }
+// Mirror review.evidence_fragments for resumes. Preserve line numbers for citations.
+function claimText(text){
+ const intent=/\b(?:no|never|without|not(?!\s+only\b)|cannot|lack(?:s|ed|ing)?|(?:have|has|had|do|does|did|could|is|was|are|were)n['’]t|can['’]t|(?<!machine )(?<!deep )learning|plan(?:ning)? to learn|want to learn|hoping to learn|interested in)\b/i;
+ const fresh=/^\s*(?:i\s+)?(?:built|used|implemented|developed|tested|worked with|proficient in)\b/i;
+ let pending=false;
+ return withoutContacts(text).split(/\r\n|[\r\n\u2028\u2029]/).map(line=>{
+   const item=line.trim().replace(/^[ \t•*-]+/,'');
+   if(/^(?:(?:currently )?learning|skills to learn|planning to learn|interested in|no (?:prior )?experience (?:in|with))\s*:?$/i.test(item))pending=true;
+   else if(!item||(pending&&/^(?:(?:(?:technical |core )?skills|projects|personal projects|(?:work )?experience|education|certifications|summary|internships)(?:\s*:|$)|(?:built|developed|implemented|created|used|tested|designed|automated|analyzed|led)\b)/i.test(item)))pending=false;
+   if(pending)return '';
+   const kept=[];
+   for(const clause of line.split(/;|\.(?=\s)|\b(?:but|however)\b/i)){
+     let uncertain=false;
+     for(const item of clause.split(',')){
+       if(fresh.test(item))uncertain=false;
+       const signal=intent.exec(item);
+       if(!signal){if(!uncertain&&item.trim())kept.push(item.trim());continue}
+       const prefix=item.slice(0,signal.index).trim(), word=signal[0].toLowerCase();
+       const tail=item.slice(signal.index+word.length);
+       const denied=/\b(?:is|was|have|has|did|do|am|are|were)$/i.test(prefix) ||
+         /^\s+(?:yet |currently )?(?:used|known|learned|familiar|supported|available|a skill)\b/i.test(tail);
+       if(!uncertain&&prefix&&(word==='without'||/\b(?:and|while|also|I|then|using)$/i.test(prefix)||(word==='not'&&!denied)))kept.push(prefix);
+       uncertain=true;
+     }
+   }
+   return kept.join(' ');
+ }).join('\n');
+}
 function rank(text,job){
+ text=claimText(text);
  const jobs={...roles},known=skills(text),evidence={},lines=text.split(/\r?\n/),a=counts(text);
  for(const t of known){const re=new RegExp(patterns[t],'i');const i=lines.findIndex(l=>re.test(l));if(i>=0)evidence[t]=i+1}
  if(job.trim())jobs['Your job description']=job.trim();
  return Object.entries(jobs).map(([title,description])=>{
- const need=skills(description),matched=need.filter(t=>known.includes(t)),missing=need.filter(t=>!known.includes(t)),sim=similarity(a,counts(description));
+ const need=skills(description),matched=need.filter(t=>known.includes(t)),missing=need.filter(t=>!known.includes(t)),sim=similarity(a,counts(withoutContacts(description)));
  return {title,description,matched,missing,evidence,similarity:Math.round(sim*100),score:Math.round(need.length?70*matched.length/need.length+30*sim:100*sim)}
  }).sort((a,b)=>b.score-a.score)
 }
@@ -222,12 +275,50 @@ const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const random=n=>crypto.getRandomValues(new Uint8Array(n));
 let account='',key=null,salt,profile={},signup=false,guest=false,raw='',bookmarks=[],applications=[],completed={},timer,previous,queue=Promise.resolve(),view='profile',matches=[],importing=false;
 function notice(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(previous);previous=setTimeout(()=>$('toast').hidden=true,3200)}
+// Compare the encrypted record after asynchronous work, inside the write lock.
+let vaultSnapshot=null,vaultOpen=false,expired=false;
+try{
+ if(sessionStorage.getItem('rl-session-changed')){
+  sessionStorage.removeItem('rl-session-changed');
+  $('autherror').textContent='Local profile changed or was deleted in another tab. Sign in again if it still exists.';
+ }
+}catch{}
+function expireVault(){
+ if(expired)return;
+ expired=true;vaultOpen=false;key=null;
+ $('workspace').hidden=true;
+ try{sessionStorage.setItem('rl-session-changed','1')}catch{}
+ location.reload();
+}
+function checkVault(id){
+ if(expired||account!==id||localStorage.getItem(id)!==vaultSnapshot){
+  expireVault();
+  throw Error('Local profile changed');
+ }
+}
+function vaultLock(id,work){
+ return navigator.locks?navigator.locks.request(id,work):Promise.resolve().then(work);
+}
+function refreshVault(){
+ if(vaultOpen&&!guest){
+  try{checkVault(account)}catch{expireVault()}
+ }
+}
+window.addEventListener('storage',event=>{
+ if(event.key===account||event.key===null)refreshVault();
+});
+window.addEventListener('pageshow',refreshVault);
 function save(){
  if(guest)return Promise.resolve();
  const data=encoder.encode(JSON.stringify({profile,bookmarks,raw,applications,completed})),iv=random(12),k=key,id=account,s=pack(salt);
  queue=queue.catch(()=>{}).then(async()=>{
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,data);
-  localStorage.setItem(id,JSON.stringify({salt:s,iv:pack(iv),data:pack(new Uint8Array(cipher))}))
+  const next=JSON.stringify({salt:s,iv:pack(iv),data:pack(new Uint8Array(cipher))});
+  await vaultLock(id,()=>{
+   checkVault(id);
+   localStorage.setItem(id,next);
+   vaultSnapshot=next;
+  });
  });return queue
 }
 $('toggle').onclick=()=>{
@@ -245,7 +336,8 @@ $('login').onsubmit=async e=>{
  try{
   guest=false;
   account='rolelens-v2-'+pack(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(email))));
-  const entry=JSON.parse(localStorage.getItem(account)||'null');
+  vaultSnapshot=localStorage.getItem(account);
+  const entry=JSON.parse(vaultSnapshot||'null');
   if(signup&&entry){$('autherror').textContent='Account already exists here. Sign in instead.';return}
   if(!signup&&!entry){$('autherror').textContent='No account in this browser. Create one first.';return}
   salt=entry?unpack(entry.salt):random(16);
@@ -255,6 +347,7 @@ $('login').onsubmit=async e=>{
    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(entry.iv)},key,unpack(entry.data));
    ({profile,bookmarks,raw,applications=[],completed={}}=JSON.parse(decode(bytes)))
   }else{profile={name,email};raw='';bookmarks=[];applications=[];completed={};await save()}
+  checkVault(account);vaultOpen=true;
   welcome()
  }catch(err){$('autherror').textContent=err.name==='OperationError'?'Incorrect password or unreadable profile.':'Storage unavailable. Open in Chrome or use demo mode.'}
  finally{$('password').value='';for(const id of ['submit','demo','toggle'])$(id).disabled=false}
@@ -274,7 +367,19 @@ function enter(){
 }
 $('skip').onclick=enter;
 $('logout').onclick=async()=>{try{await queue}catch{}location.reload()};
-$('remove').onclick=async()=>{if(confirm('Delete your local profile, resume text and saved roles from this browser?')){try{await queue}catch{}localStorage.removeItem(account);location.reload()}};
+$('remove').onclick=async()=>{
+ if(guest||!vaultOpen||!confirm('Delete the local profile, resume, roles, tracker and practice progress? Cloud backups and downloaded files remain.'))return;
+ const id=account;
+ try{await queue}catch{}
+ try{
+  await vaultLock(id,()=>{
+   checkVault(id);
+   localStorage.removeItem(id);
+   vaultOpen=false;expired=true;key=null;
+  });
+  location.reload();
+ }catch{if(!expired)notice('Could not delete the local profile. Check browser storage.')}
+};
 function progress(){
  const needed=['name','email','education','skills','target','city','projects','headline'];
  const gaps=needed.filter(k=>!field(k).value.trim());
@@ -312,6 +417,11 @@ function parseResume(input){
 }
 let backup;
 function fillProfile(t){
+ // Match Python splitlines, counting a final CRLF as one terminator.
+ const breaks=/\r\n|[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/;
+ const lines=t.split(breaks,1502);
+ if(lines.length-(lines.at(-1)===''?1:0)>1500)
+   throw Error('Use up to 1,500 lines.');
  if(t.trim().length<15||t.length>60000)throw Error('Use 15–60,000 characters of selectable resume text. For a scanned file, paste text after OCR.');
  const out=parseResume(t);backup={raw:$('raw').value,fields:readFields()};let changed=[];
  for(const [k,v] of Object.entries(out))if(v){field(k).value=v.slice(0,field(k).maxLength);changed.push(k)}
@@ -322,65 +432,121 @@ $('parse').onclick=()=>{try{fillProfile($('raw').value)}catch(e){$('alert').text
 function readFields(){return Object.fromEntries(sections.map(([k])=>[k,field(k).value.trim()]))}
 // Offline build embeds PDF.js as licensed ES modules. Local server uses pypdf.
 const pdfAssets=null;
+// Validate the two ZIP members we consume before parsing either as XML.
+const zipCrc=Uint32Array.from({length:256},(_,value)=>{
+ for(let i=0;i<8;i++)value=(value>>>1)^((value&1)?0xedb88320:0);
+ return value;
+});
 async function readDocx(bytes){
  const view=new DataView(bytes.buffer),u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true);
  let end=bytes.length-22;
  while(end>=0&&u32(end)!==0x06054b50)end--;
- if(end<0)throw Error();
- let pos=u32(end+16);
+ if(end<0||end+22+u16(end+20)!==bytes.length||u32(end+4)||u16(end+8)!==u16(end+10)||u16(end+10)>256)throw Error();
+ const directory=u32(end+16),names=new Set(),utf8=new TextDecoder('utf-8',{fatal:true});
+ let pos=directory,total=0,documentEntry,manifest;
+ if(directory+u32(end+12)!==end)throw Error();
  for(let i=0;i<u16(end+10);i++){
-  const n=u16(pos+28),name=decode(bytes.slice(pos+46,pos+46+n));
-  if(name==='word/document.xml'){
-   if(u32(pos+24)>8000000)throw Error();
-   const offset=u32(pos+42),start=offset+30+u16(offset+26)+u16(offset+28);
-   const part=bytes.slice(start,start+u32(pos+20));let xml;
-   if(u16(pos+10)===0)xml=decode(part);
-   else{
-    const stream=new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    const reader=stream.getReader(),chunks=[];let size=0;
-    while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8000000){await reader.cancel();throw Error()}chunks.push(value)}
-    xml=await new Blob(chunks).text()
-   }
-   if(/<!DOCTYPE/i.test(xml))throw Error();
-   const doc=new DOMParser().parseFromString(xml,'application/xml');
-   // Preserve manual Word breaks and tab-separated labels inside paragraphs.
-   return [...doc.getElementsByTagNameNS('*','p')].map(p=>{
-    const parts=[];
-    for(const node of p.getElementsByTagNameNS(p.namespaceURI,'*')){
-     if(node.localName==='t')parts.push(node.textContent);
-     else if(node.localName==='tab')parts.push('\t');
-     else if(['br','cr'].includes(node.localName))parts.push('\n');
-    }
-    return parts.join('');
-   }).join('\n')
-  }
+  if(pos+46>end||u32(pos)!==0x02014b50)throw Error();
+  const n=u16(pos+28),name=utf8.decode(bytes.subarray(pos+46,pos+46+n)),key=name.toLowerCase();
+  total+=u32(pos+24);
+  if(!n||names.has(key)||u32(pos+24)>8000000||total>20000000||u16(pos+8)&1||
+     ![0,8].includes(u16(pos+10))||(u16(pos+40)&0xf000)===0xa000||
+     name.startsWith('/')||name.includes('\\')||name.includes(':')||name.includes('\0')||name.split('/').includes('..')||
+     /^(word\/(embeddings|activex)\/)|\.bin$/i.test(name))throw Error();
+  names.add(key);
+  if(name==='word/document.xml')documentEntry=pos;
+  if(name==='[Content_Types].xml')manifest=pos;
   pos+=46+n+u16(pos+30)+u16(pos+32)
  }
- throw Error()
+ if(pos!==end||documentEntry===undefined||manifest===undefined)throw Error();
+ async function readXml(pos,expected){
+  const offset=u32(pos+42),start=offset+30+u16(offset+26)+u16(offset+28);
+  if(u32(offset)!==0x04034b50||u16(offset+6)!==u16(pos+8)||u16(offset+8)!==u16(pos+10)||
+     start+u32(pos+20)>directory||utf8.decode(bytes.subarray(offset+30,offset+30+u16(offset+26)))!==expected)throw Error();
+  let raw=bytes.subarray(start,start+u32(pos+20));
+  const length=u32(pos+24);
+  if(u16(pos+10)===8){
+   const reader=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+   raw=new Uint8Array(length);
+   let size=0;
+   while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    if(size+value.length>length){await reader.cancel();throw Error()}
+    raw.set(value,size);size+=value.length;
+   }
+   if(size!==length)throw Error();
+  }
+  if(raw.length!==length)throw Error();
+  let crc=0xffffffff;
+  for(const byte of raw)crc=(crc>>>8)^zipCrc[(crc^byte)&255];
+  if(((~crc)>>>0)!==u32(pos+16))throw Error();
+  const xml=utf8.decode(raw);
+  if(/<!DOCTYPE|<!ENTITY|\x00|macroEnabled|vbaProject/i.test(xml))throw Error();
+  return xml;
+ }
+ const types=await readXml(manifest,'[Content_Types].xml');
+ const meta=new DOMParser().parseFromString(types,'application/xml');
+ if(meta.documentElement.localName!=='Types'||meta.querySelector('parsererror'))throw Error();
+ const xml=await readXml(documentEntry,'word/document.xml');
+ const doc=new DOMParser().parseFromString(xml,'application/xml');
+ if(doc.documentElement.localName!=='document'||doc.querySelector('parsererror'))throw Error();
+ const paragraphs=doc.getElementsByTagNameNS('*','p');
+ if(paragraphs.length>1500)throw Error();
+ // Preserve manual Word breaks and tab-separated labels inside paragraphs.
+ return [...paragraphs].map(p=>{
+  const parts=[];
+  for(const node of p.getElementsByTagNameNS(p.namespaceURI,'*')){
+   if(node.localName==='t')parts.push(node.textContent);
+   else if(node.localName==='tab')parts.push('\t');
+   else if(['br','cr'].includes(node.localName))parts.push('\n');
+  }
+  return parts.join('');
+ }).join('\n')
 }
 async function readPdf(bytes){
  const moduleURL=s=>URL.createObjectURL(new Blob([unpack(s)],{type:'text/javascript'}));
- const lib=moduleURL(pdfAssets[0]),worker=moduleURL(pdfAssets[1]);
- let task;
+ if(bytes.length<5||decode(bytes.subarray(0,5))!=='%PDF-')throw Error();
+ const lib=moduleURL(pdfAssets[0]);
+ let task,port,timer;
  try{
   const pdf=await import(lib);
-  globalThis.pdfjsWorker=await import(worker);
-  pdf.GlobalWorkerOptions.workerSrc=worker;
-  task=pdf.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true});
-  const doc=await task.promise;
+  // file:// has an opaque origin. Supply the pinned worker module directly.
+  port=new Worker('data:text/javascript;base64,'+pdfAssets[1],{type:'module'});
+  pdf.GlobalWorkerOptions.workerPort=port;
+  class EmbeddedFonts{
+   async fetch({kind,filename}){
+    if(kind!=='standardFontDataUrl'||!Object.hasOwn(pdfAssets[2],filename))throw Error('Unsupported PDF resource');
+    return unpack(pdfAssets[2][filename])
+   }
+  }
+  const deadline=new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('PDF timeout')),15000);
+   port.onerror=()=>reject(Error('PDF worker unavailable'));
+  });
+  const bounded=promise=>Promise.race([promise,deadline]);
+  task=pdf.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true,
+   useWorkerFetch:false,BinaryDataFactory:EmbeddedFonts});
+  const doc=await bounded(task.promise);
   if(doc.numPages>20)throw Error();
   let text='';
   for(let i=1;i<=doc.numPages;i++){
-   const page=await doc.getPage(i);let y;
-   for(const item of (await page.getTextContent()).items){
+   const page=await bounded(doc.getPage(i));let y;
+   for(const item of (await bounded(page.getTextContent())).items){
     if(!item.transform)continue;
     const row=item.transform[5];if(y!==undefined&&Math.abs(y-row)>3)text+='\n';
-    text+=item.str+(item.hasEOL?'\n':' ');y=row
+    text+=item.str+(item.hasEOL?'\n':' ');y=row;
+    if(text.length>60000)throw Error('PDF text limit')
    }
+   page.cleanup();
    text+='\n'
   }
   return text
- }finally{if(task)await task.destroy();URL.revokeObjectURL(lib);URL.revokeObjectURL(worker)}
+ }finally{
+  clearTimeout(timer);
+  if(port)port.terminate();
+  URL.revokeObjectURL(lib)
+ }
 }
 async function loadFile(f){
  if(!f||importing)return;
@@ -388,15 +554,16 @@ async function loadFile(f){
  importing=true;$('match').disabled=true;$('alert').textContent='Reading your resume…';
  try{
   const bytes=new Uint8Array(await f.arrayBuffer());let t;
-  if(/\.txt$/i.test(f.name))t=decode(bytes);
+  if(/\.txt$/i.test(f.name))t=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   else if(/\.docx$/i.test(f.name))t=await readDocx(bytes);
   else if(pdfAssets)t=await readPdf(bytes);
   else if(location.protocol==='http:'){
    const response=await fetch('/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,file:pack(bytes)})});
    if(!response.ok)throw Error();t=(await response.json()).text
   }else throw Error();
+  if(t.includes('\0'))throw Error();
   fillProfile(t)
- }catch(e){$('alert').textContent='Could not read this file. Use a text PDF (up to 20 pages), DOCX or paste resume text.'}
+ }catch(e){$('alert').textContent='Could not read this file. Use a text PDF (up to 20 pages), DOCX or UTF-8 TXT within 60,000 characters and 1,500 lines.'}
  finally{importing=false;$('match').disabled=false;$('file').value=''}
 }
 $('file').onchange=()=>loadFile($('file').files[0]);
@@ -414,8 +581,15 @@ $('profileForm').onsubmit=async e=>{
  try{await save();$('formError').textContent='';$('custom').value='';navigate('jobs')}
  catch{profile=before.profile;raw=before.raw;$('formError').textContent='Could not save. Check available browser storage.'}
 };
+function focusDestination(node){
+ node.tabIndex=-1;
+ node.focus({preventScroll:true});
+ node.scrollIntoView({block:'nearest'});
+}
 function navigate(target){
  if(target!=='profile'&&!profile.skills&&!raw){notice('Add your skills and save your profile first.');return}
+ if(view==='studio'&&target==='studio')return;
+ if(view==='studio')clearDraft();
  view=target;
  $('profileView').hidden=view!=='profile';
  $('jobView').hidden=!['jobs','saved'].includes(view);
@@ -439,11 +613,13 @@ function navigate(target){
   $('jobHeading').textContent=view==='saved'?'Saved roles':'Matches for '+profile.name.split(' ')[0];
   matches=rank(source(),$('custom').value);render()
  }
- window.scrollTo(0,0)
+ window.scrollTo(0,0);
+ const section=$(view==='jobs'||view==='saved'?'jobView':view+'View');
+ focusDestination(section.querySelector('h1'));
 }
 for(const id of ['profile','jobs','saved','lab','track','studio'])$(id+'Nav').onclick=()=>navigate(id);
 $('edit').onclick=()=>navigate('profile');
-$('compare').onclick=()=>{navigate('jobs');$('cards').scrollIntoView({block:'start'})};
+$('compare').onclick=()=>{navigate('jobs');focusDestination($('count'));$('count').scrollIntoView({block:'start'})};
 $('search').oninput=render;$('sort').onchange=render;
 function render(){
  displayStats();

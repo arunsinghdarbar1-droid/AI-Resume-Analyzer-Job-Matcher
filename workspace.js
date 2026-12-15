@@ -22,7 +22,7 @@ function displayStats() {
   const best = matches.find(r => r.title !== customTitle);
   stats($('stats'), [
     ['Best sample match', best.score+'%', best.title],
-    ['Detected skills', skills(source()).length, 'In your profile'],
+    ['Detected skills', skills(claimText(source())).length, 'In your profile'],
     ['Saved roles', bookmarks.length, guest ? 'Demo session' : 'In this browser'],
     ['Follow-ups', applications.filter(a => activeEntry(a) && a.due && a.due<=localDay()).length, 'Due today or overdue']
   ]);
@@ -108,7 +108,7 @@ function findEvidence(term) {
   const search = fields.some(([k])=>profile[k]) ? fields : [['raw','Resume']];
   for(const [k,label] of search) {
     const text = k==='raw'? raw : profile[k]||'';
-    const lines=text.split(/\r?\n/);
+    const lines=claimText(text).split(/\r?\n/);
     const idx=lines.findIndex(line=>rx.test(line.replace(/\s+/g,' ')));
     if (idx!==-1) {
       const line=lines[idx].trim();
@@ -139,7 +139,7 @@ function coaching() {
     if(!action.test(text)) tips.push('Start one project bullet with the action you took, such as “Built” or “Analyzed”.');
     if(!/\d[\d,.]*\s*(%|records|users|hours|seconds|samples|tests|rows|minutes|files|requests|ms\b)/i.test(text))
       tips.push('Include a verifiable measurement, such as records processed or tests passed. Never invent a number.');
-    const unsupported=skills(profile.skills||'').filter(t=>!skills(text).includes(t));
+    const unsupported=skills(claimText(profile.skills||'')).filter(t=>!skills(claimText(text)).includes(t));
     if(unsupported.length) tips.push('Skills without a project or work example: '+unsupported.slice(0,5).join(', ')+'. Mention how you used one if relevant.');
     if(!tips.length) tips.push('Your bullets include action and measurable detail. Check the baseline and make your own contribution clear.');
   }
@@ -214,14 +214,20 @@ function renderPlan(r) {
   progress();
 }
 $('exportLab').onclick=()=>{
+  if(!confirm('Download an unencrypted text review with role scores, skills, evidence locations and a practice plan? The file remains on this device after you delete your profile.'))return;
   const rows=[roleByTitle(focusTitle),roleByTitle(secondTitle)];
   const report=['RoleLens · comparison review',localDay(),'Scores describe text overlap only.'];
-  for(const r of rows) report.push('',r.title+' — '+r.score+'%','Mentioned: '+(r.matched.join(', ')||'None'),
-    'Not detected: '+(r.missing.join(', ')||'None'),'Text similarity: '+r.similarity+'%');
+  report.push($('versus').textContent);
+  for(const r of rows){
+    report.push('',r.title+' — '+r.score+'%','Mentioned: '+(r.matched.join(', ')||'None'),
+      'Not detected: '+(r.missing.join(', ')||'None'),'Text similarity: '+r.similarity+'%');
+    for(const skill of r.matched)report.push('  '+skill+' · '+findEvidence(skill).label);
+  }
   report.push('','Profile suggestions',...coaching(),'','Practice plan',...plan(rows[0]));
   const url=URL.createObjectURL(new Blob([report.join('\n')],{type:'text/plain;charset=utf-8'}));
   const a=add(document.body,'a','');
   a.href=url; a.download='RoleLens-review-'+localDay()+'.txt';a.click();a.remove();
+  notice('Download requested. Keep the review file private.');
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 };
 
@@ -288,7 +294,32 @@ $('entryForm').onsubmit=async e=>{
   editEntry({},false);renderTracker();notice(guest?'Saved in this demo session.':'Opening saved.');
   $('trackStats').scrollIntoView({block:'start'});
 };
+function renderPipeline(){
+  const bars=$('pipeBars');
+  bars.replaceChildren();
+  const total=applications.length;
+  $('pipeNote').textContent=total?'Current stages across all saved openings. Choose a stage to filter the list.':'Save your first opening to see a breakdown by stage.';
+  for(const stage of stages){
+    const count=applications.filter(a=>a.stage===stage).length;
+    if(!count)continue;
+    const button=add(bars,'button','','pipeRow');
+    button.type='button';
+    button.setAttribute('aria-pressed',String($('filterStage').value===stage));
+    add(button,'span',stage);
+    const bar=add(button,'span','','pipeTrack');
+    const fill=add(bar,'span','');
+    fill.style.width=(100*count/total)+'%';
+    add(button,'span',count+' / '+total);
+    button.onclick=()=>{
+      $('filterStage').value=$('filterStage').value===stage?'All stages':stage;
+      $('findEntry').value='';
+      renderTracker();
+      $('filterStage').focus();
+    };
+  }
+}
 function renderTracker() {
+  renderPipeline();
   const today=localDay();
   $('storeHint').textContent=guest?'Temporary demo. Your entries disappear on sign-out.':'Encrypted with your profile on this device.';
   stats($('trackStats'),[
@@ -343,18 +374,22 @@ function renderTracker() {
   }
 }
 
-$('downloadCSV').onclick=()=>{
+$('downloadStatus').onclick=()=>exportTracker(true);
+$('downloadCSV').onclick=()=>exportTracker(false);
+function exportTracker(reduced){
   if(!applications.length)return notice('Save an opening before exporting.');
-  if(!confirm('Export all applications and private notes to an unencrypted CSV?'))return;
+  const prompt=reduced?'Export stages and dates for all applications? This unencrypted CSV may reveal your schedule.':
+    'Export all applications, URLs, descriptions and private notes to an unencrypted CSV?';
+  if(!confirm(prompt))return;
   const cell=value=>{
     let s=String(value??'');
-    if(/^\s*[=+@-]/.test(s))s="'"+s;
+    if(/^[\s\p{Cf}\p{Cc}]*[=+@-]/u.test(s))s="'"+s;
     return '"'+s.replaceAll('"','""')+'"';
   };
-  const keys=[...entryFields,'history'];
+  const keys=reduced?['stage','appliedOn','interviewOn','due']:[...entryFields,'history'];
   const rows=applications.map(a=>keys.map(k=>cell(a[k])).join(','));
   const link=document.createElement('a');
-  link.download='applications.csv';
+  link.download=reduced?'application-status.csv':'applications.csv';
   link.href=URL.createObjectURL(new Blob([[keys.join(','),...rows].join('\r\n')],{type:'text/csv;charset=utf-8'}));
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1500);
