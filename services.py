@@ -162,7 +162,14 @@ def service(path, data):
     if path == "/ocr":
         return scan(data["file"])
     if path == "/config":
-        return [os.getenv("SUPABASE_URL", ""), os.getenv("SUPABASE_PUBLISHABLE_KEY", "")]
+        # Only the browser-facing pair may cross the loopback boundary.
+        # A misplaced server credential must never be echoed to the page.
+        base = os.getenv("SUPABASE_URL", "")
+        key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+        if (re.fullmatch(r"https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.supabase\.co", base)
+                and re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+", key)):
+            return [base, key]
+        return ["", ""]
     if path == "/coach":
         return request_json("http://127.0.0.1:11434/api/generate", {
             "model": os.getenv("ROLELENS_MODEL", "llama3.2:1b"),

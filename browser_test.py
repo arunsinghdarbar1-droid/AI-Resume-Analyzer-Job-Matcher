@@ -106,6 +106,85 @@ def check_layouts(page):
     print("Passed inline TXT, manual DOCX breaks, keyboard undo and 320px navigation")
 
 
+def check_cloud_callback(browser, url):
+    """Simulate callback failures and recovery without contacting an identity provider."""
+    api = 'https://fixture.supabase.co'
+    token = api + '/auth/v1/token?grant_type=pkce'
+    lookup = api + '/rest/v1/rolelens_vaults?select=vault&owner=eq.sample'
+    password = 'local-only-12345'
+    email = 'recovery@example.invalid'
+    with browser.new_context(service_workers='block') as context:
+        page = context.new_page()
+        page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(url + '/')
+                   else route.abort())
+        page.goto(url)
+        page.click('#toggle')
+        page.fill('#person', 'Recovery Fixture')
+        page.fill('#user', email)
+        page.fill('#password', password)
+        page.click('#submit')
+        page.wait_for_function('vaultOpen')
+        encrypted = page.evaluate('JSON.parse(vaultSnapshot)')
+    for case in ('missing-verifier', 'expired', 'unconfirmed', 'unavailable', 'cancel', 'recover'):
+        calls = []
+        unexpected = []
+        def intercept(route):
+            req = route.request
+            if req.url == url + '/config':
+                return route.fulfill(json=[api, 'sb_publishable_fixture'])
+            if req.url.startswith(url + '/'):
+                return route.continue_()
+            headers = {'Access-Control-Allow-Origin': url,
+                       'Access-Control-Allow-Headers': 'apikey,authorization,content-type',
+                       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS'}
+            if req.url in (token, lookup):
+                if req.method == 'OPTIONS':
+                    return route.fulfill(headers=headers, status=204)
+                calls.append((req.method, req.url))
+                if req.url == token and req.post_data_json == dict(auth_code='sample', code_verifier='fixture'):
+                    user = dict(id='sample', email=email, email_confirmed_at=None if case == 'unconfirmed' else 'ok')
+                    return route.fulfill(headers=headers, status=401 if case == 'expired' else 200,
+                                         json=dict(user=user, access_token='test-only'))
+                if req.url == lookup and req.headers.get('authorization') == 'Bearer test-only':
+                    return route.fulfill(headers=headers, status=503 if case == 'unavailable' else 200,
+                                         json=[dict(vault=encrypted)])
+            unexpected.append(req.method)
+            return route.abort()
+
+        with browser.new_context(service_workers='block') as context:
+            page = context.new_page()
+            page.set_default_timeout(8000)
+            page.route('**/*', intercept)
+            if case != 'missing-verifier':
+                page.add_init_script("sessionStorage.setItem('rl-verifier','fixture')")
+            prompts = []
+            def consent(dialog):
+                prompts.append(dialog.type)
+                dialog.accept() if case == 'recover' else dialog.dismiss()
+            page.on('dialog', consent)
+            page.goto(url + '/?code=sample')
+            page.wait_for_function("document.getElementById('cloudStatus').textContent.length > 0")
+            assert page.url == url + '/' and not page.evaluate("sessionStorage.getItem('rl-verifier')")
+            expected = [] if case == 'missing-verifier' else [('POST', token)]
+            if case in ('cancel', 'recover', 'unavailable'):
+                expected.append(('GET', lookup))
+            assert calls == expected and not unexpected, case
+            assert prompts == (['confirm'] if case in ('cancel', 'recover') else []), case
+            assert not page.evaluate('vaultOpen')
+            if case != 'recover':
+                assert page.evaluate('localStorage.length') == 0, case
+                if case != 'cancel':
+                    assert 'failed' in page.inner_text('#cloudStatus')
+            else:
+                page.fill('#password', password)
+                page.click('#submit')
+                page.wait_for_function('vaultOpen')
+                assert page.evaluate('profile.name') == 'Recovery Fixture'
+                assert page.evaluate('JSON.parse(vaultSnapshot)') == encrypted
+                assert calls == expected and not unexpected
+    print('Passed six offline cloud callback cases including consent and encrypted recovery')
+
+
 def check_tabs(browser, url):
     """A stale view must never restore a deleted vault or remove a newer one."""
     with browser.new_context() as context:
@@ -470,6 +549,7 @@ if __name__ == "__main__":
                 sleep(.5)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+            check_cloud_callback(browser, url)
             check_tabs(browser,url)
             check_tabs(browser,Path("RoleLens-Pro.html").resolve().as_uri())
             check(browser,url)

@@ -77,3 +77,23 @@ class LoopbackTests(unittest.TestCase):
             self.assertEqual(json.loads(self.request('/ocr', data, 503)),
                              {'error': 'Service unavailable'})
         self.assertNotIn(marker.decode(), log.getvalue())
+
+    def test_cloud_config_accepts_public_pair(self):
+        base = 'https://demo-12.supabase.co'
+        key = 'sb_publishable_synthetic-12_A'
+        with patch.dict('os.environ', SUPABASE_URL=base, SUPABASE_PUBLISHABLE_KEY=key):
+            self.assertEqual(json.loads(self.request('/config', {})), [base, key])
+
+    def test_cloud_config_withholds_both_fields_on_misconfiguration(self):
+        base = 'https://sample.supabase.co'
+        key = 'sb_publishable_synthetic'
+        for bad in ('', 'sb_secret_PRIVATE_FIXTURE', 'eyJ.synthetic.token', 'sb_publishable_',
+                    key + ' PRIVATE_FIXTURE', key + '\n', key + '?secret=PRIVATE_FIXTURE'):
+            with self.subTest(kind='key'), patch.dict('os.environ', SUPABASE_URL=base,
+                                                     SUPABASE_PUBLISHABLE_KEY=bad):
+                self.assertEqual(json.loads(self.request('/config', {})), ['', ''])
+        for bad in ('', 'http://sample.supabase.co', 'https://PRIVATE_FIXTURE@sample.supabase.co',
+                    base + '?token=PRIVATE_FIXTURE', base + '/path', base + '.invalid', base + '\n'):
+            with self.subTest(kind='url'), patch.dict('os.environ', SUPABASE_URL=bad,
+                                                     SUPABASE_PUBLISHABLE_KEY=key):
+                self.assertEqual(json.loads(self.request('/config', {})), ['', ''])
