@@ -258,3 +258,82 @@ class ParserNotices(TestCase):
         for names in (('../LICENSE',), ('LICENSE', 'LICENSE')):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 self.check_fixture(names=names)
+from zipfile import ZipFile
+
+
+class PackagedDocuments(TestCase):
+    """Exercise both shipped entry points outside the source tree."""
+
+    def setUp(self):
+        temp = TemporaryDirectory(prefix='RoleLens smoke ')
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.inputs = self.root / 'नमूना data'
+        self.inputs.mkdir()
+        self.scripts = self.stage()
+        (self.inputs / 'job.txt').write_text('Required: Python, SQL, Power BI\nPreferred: Git', encoding='utf8')
+
+    def stage(self):
+        from tools.build_skill_packages import ROOT, build
+        local = build(ROOT / 'agent_skills/rolelens-free', 'Free', self.root)
+        hosted = package(free_files(), self.root / 'host.zip', 'rolelens-free')
+        with ZipFile(local) as archive:
+            archive.extractall(self.root / 'local')
+        # A hosted script must run without adjacent package files.
+        standalone = self.root / 'single script.py'
+        with ZipFile(hosted) as archive:
+            standalone.write_bytes(archive.read('scripts/analyze.py'))
+        return [self.root / 'local/scripts/analyze.py', standalone]
+
+    def check_document(self, path, valid=True):
+        original = {p.name: p.read_bytes() for p in self.inputs.iterdir()}
+        for script in self.scripts:
+            with self.subTest(script=script.name, document=path.name):
+                result = subprocess.run(
+                    [sys.executable, '-I', '-B', str(script), path.name, 'job.txt'],
+                    cwd=self.inputs, capture_output=True, timeout=20, stdin=subprocess.DEVNULL)
+                self.assertEqual(result.returncode, 0 if valid else 2, result.stderr)
+                for marker in (b'PRIVATE_FIXTURE', b'private-name', b'Traceback'):
+                    self.assertNotIn(marker, result.stdout + result.stderr)
+                if valid:
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report['coverage'], 57)
+                    self.assertEqual(set(report['evidence']), {'Python', 'SQL'})
+                else:
+                    self.assertFalse(result.stdout)
+                    self.assertIn(b'error:', result.stderr)
+                self.assertEqual({p.name: p.read_bytes() for p in self.inputs.iterdir()}, original)
+
+    def test_packaged_pdf(self):
+        from reportlab.pdfgen.canvas import Canvas
+        path = self.inputs / 'private-name १.PDF'
+        pdf = Canvas(str(path))
+        pdf.drawString(60, 720, 'PRIVATE_FIXTURE built Python tools with SQL')
+        pdf.save()
+        self.check_document(path)
+
+    def test_packaged_docx_table(self):
+        from docx import Document
+        path = self.inputs / 'private-name २.DOCX'
+        doc = Document()
+        doc.add_paragraph('PRIVATE_FIXTURE')
+        table = doc.add_table(rows=1, cols=2)
+        table.cell(0, 0).text = 'Python'
+        table.cell(0, 1).text = 'SQL'
+        doc.save(str(path))
+        self.check_document(path)
+
+    def test_packaged_encrypted_pdf(self):
+        from pypdf import PdfWriter
+        path = self.inputs / 'private-name.pdf'
+        pdf = PdfWriter()
+        pdf.add_blank_page(100, 100)
+        pdf.encrypt('PRIVATE_FIXTURE')
+        with path.open('wb') as stream:
+            pdf.write(stream)
+        self.check_document(path, valid=False)
+
+    def test_packaged_invalid_word(self):
+        path = self.inputs / 'private-name.docx'
+        path.write_bytes(b'PRIVATE_FIXTURE Python SQL')
+        self.check_document(path, valid=False)
