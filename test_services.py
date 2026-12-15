@@ -69,3 +69,45 @@ class Services(unittest.TestCase):
         with self.assertRaises(ValueError):
             openings('example')
         stream.read.assert_called_once_with(12_000_001)
+
+
+class BoardContent(unittest.TestCase):
+    def rows(self, *jobs):
+        with patch('services.request_json', return_value={'jobs': list(jobs)}) as request:
+            result = openings('sample')
+        request.assert_called_once_with('https://boards-api.greenhouse.io/v1/boards/sample/jobs?content=true')
+        return result
+
+    def posting(self, suffix='', content=''):
+        return dict(absolute_url='https://example.invalid/jobs' + suffix,
+                    title='Analyst', content=content)
+
+    def test_hash_routes_preserve_distinct_openings(self):
+        for prefix in ('#/', '#!/'):
+            first = self.posting(prefix + '42')
+            second = self.posting(prefix + '43')
+            duplicate = self.posting('?utm_medium=demo' + prefix + '42')
+            rows = self.rows(first, second, duplicate)
+            self.assertEqual([r['url'] for r in rows], [first['absolute_url'], second['absolute_url']])
+
+    def test_anchor_and_tracking_are_not_new_jobs(self):
+        jobs = [self.posting(s) for s in ('?id=7', '?gh_src=x&id=7#apply', '?id=7#description')]
+        self.assertEqual(len(self.rows(*jobs)), 1)
+
+    def test_hidden_markup_does_not_supply_skills(self):
+        from html import escape
+        body = ('<STYLE>Python</STYLE><script>SQL</script>'
+                '<template><b>Git</b><template>R</template>Java</template>'
+                '<p>Excel</p><p>Power BI</p>')
+        for content in (body, escape(body)):
+            row, = self.rows(self.posting(content=content))
+            self.assertEqual(row['text'], 'Excel Power BI')
+
+    def test_truncated_script_does_not_hide_next_listing(self):
+        first = self.posting('/1', '<p>Excel</p><script>Java')
+        second = self.posting('/2', 'Python and SQL')
+        self.assertEqual([r['text'] for r in self.rows(first, second)], ['Excel', 'Python and SQL'])
+
+    def test_preserve_literal_entities_in_html(self):
+        row, = self.rows(self.posting(content='<p>Use &lt;div&gt; in HTML and C&amp;C++</p>'))
+        self.assertEqual(row['text'], 'Use <div> in HTML and C&C++')

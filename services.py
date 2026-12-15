@@ -25,7 +25,9 @@ def posting_id(url):
             return None
         query = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True, max_num_fields=80)
                        if not k.lower().startswith('utm_') and k.lower() not in ('gh_src','gclid'))
-        return (parts.hostname, parts.path.rstrip('/'), urlencode(query))
+        # Hash routers identify the listing. Plain anchors such as #apply do not.
+        route = parts.fragment if parts.fragment.startswith(('/', '!/')) else ''
+        return (parts.hostname, parts.path.rstrip('/'), urlencode(query), route)
     except (ValueError, TypeError, AttributeError):
         return None
 
@@ -50,9 +52,24 @@ class PlainText(HTMLParser):
     def __init__(self):
         super().__init__()
         self.parts = []
+        self.template_depth = 0
+        self.raw_text = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('script', 'style'):
+            self.raw_text = True
+        elif tag == 'template':
+            self.template_depth += 1
+
+    def handle_endtag(self, tag):
+        if tag in ('script', 'style'):
+            self.raw_text = False
+        elif tag == 'template' and self.template_depth:
+            self.template_depth -= 1
 
     def handle_data(self, data):
-        self.parts.append(data)
+        if not self.template_depth and not self.raw_text:
+            self.parts.append(data)
 
 
 def request_json(url, data=None):
@@ -85,7 +102,11 @@ def openings(board):
         location = location.get('name') if isinstance(location,dict) else None
         parser = PlainText()
         content = job.get("content")
-        parser.feed(unescape(content[:100000]) if isinstance(content,str) else '')
+        # Only decode the outer layer for escaped board HTML. HTMLParser
+        # handles entities within ordinary markup, including literal tag examples.
+        body = content[:100000] if isinstance(content, str) else ''
+        parser.feed(body if re.search(r'<[a-zA-Z][a-zA-Z0-9:-]*(?:\s|/?>)', body) else unescape(body))
+        parser.close()
         stamp=update_time(job.get("updated_at"), as_of)
         departments=job.get('departments')
         groups=[d['name'].strip()[:100] for d in departments[:12]
