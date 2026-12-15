@@ -7,6 +7,10 @@ import subprocess
 import sys
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from tools.build_web import build
 from time import sleep
 from urllib.request import urlopen
 
@@ -537,10 +541,15 @@ def check(browser, url):
     print("Passed account, imports, ranking, bookmarks, custom job and mobile checks", url)
 
 
-if __name__ == "__main__":
+def check_build(folder):
     url = "http://127.0.0.1:8765"
-    server = subprocess.Popen([sys.executable, "app.py"])
+    server = subprocess.Popen([sys.executable, "-E", "-s", "app.py"], cwd=folder,
+                              stdout=subprocess.PIPE, text=True)
     try:
+        # Do not run browser actions against another process already on this port.
+        if server.stdout.readline().strip() != "RoleLens running at " + url:
+            raise RuntimeError("Packaged server did not acquire the loopback address")
+        print("Testing extracted local web ZIP")
         for _ in range(60):
             try:
                 urlopen(url,timeout=1).close()
@@ -558,3 +567,12 @@ if __name__ == "__main__":
     finally:
         server.terminate()
         server.wait()
+        server.stdout.close()
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="RoleLens web ") as tmp:
+        folder = Path(tmp) / "नमूना runtime"
+        with ZipFile(build(tmp)) as bundle:
+            bundle.extractall(folder)
+        check_build(folder)

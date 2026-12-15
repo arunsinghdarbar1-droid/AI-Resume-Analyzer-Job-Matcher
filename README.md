@@ -6,6 +6,13 @@ A personal job-search workspace by Arun Singh Panwar. Create a local account or 
 
 ## Start
 
+To build the local server ZIP from a checkout with PyYAML installed, run
+`python tools/build_web.py`. Extract `dist/RoleLens-Local-Web-v1.4.2-rc1.zip`
+into a fresh folder and follow START-HERE.txt. This package includes the
+loopback server and its web assets. Install dependencies separately.
+The browser suite runs the server from an extracted ZIP and also checks
+the independently built portable HTML.
+
 - Windows with Python 3.10–3.13: run Start.bat. The first setup downloads packages.
 - Other systems: create a Python virtual environment, run `python -m pip install -r requirements.txt`, then `python app.py` and open http://127.0.0.1:8765.
 - Portable edition: run `npm install --ignore-scripts --no-save --no-package-lock pdfjs-dist@5.6.205`, then `python build_offline.py`. Open RoleLens-Pro.html in a current Chrome browser. Keep the same browser, file name and location for returning sign-ins. The generated file embeds Mozilla PDF.js, standard fonts and their license notices. PDF text extraction uses a local module worker with a 15-second deadline. For unsupported fonts or layouts, review the extracted fields or paste verified text. The browser accepts UTF-8 TXT and simple DOCX with up to 1,500 paragraphs.
