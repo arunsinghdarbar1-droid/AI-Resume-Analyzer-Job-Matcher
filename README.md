@@ -121,3 +121,7 @@ Local skill ZIPs use fixed timestamps, owner-only ZIP permission metadata and LF
 ### Keyboard navigation and comparison exports
 
 Activate a workspace navigation button with Enter to move focus to the new section heading. Tab continues into the section. Comparing a pasted job moves focus to the results count. Match Lab asks before downloading a plain-text review. Cancel leaves the comparison on screen. Keep the downloaded file private and delete it separately when finished.
+
+### Parser dependency notices
+
+Run `python tools/parser_notices.py` in the test environment to inventory license files from the installed PDF and DOCX parser wheels and their support packages. The marketplace test suite checks each nonempty notice against the installed wheel's SHA-256 RECORD entry. CI logs package versions, notice names and checksums so reviewers can compare builds across platforms. A matching RECORD checks local consistency only. It cannot authenticate the publisher or grant redistribution rights. If a package changes, review its notices before updating a release inventory.

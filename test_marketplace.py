@@ -190,3 +190,56 @@ class PackageSources(TestCase):
 
         with patch.object(Path, 'open', redirected):
             self.assert_rejected()
+
+
+class ParserNotices(TestCase):
+    def check_fixture(self, data=b'notice', recorded=b'notice', names=('LICENSE',)):
+        from base64 import urlsafe_b64encode
+        from hashlib import sha256
+        from importlib.metadata import PackagePath
+        from types import SimpleNamespace
+        from tools.parser_notices import notices
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/'notice.txt'
+            path.write_bytes(data)
+            files = []
+            for name in names:
+                entry = PackagePath('sample.dist-info/licenses/'+name)
+                entry.hash = None
+                if recorded is not None:
+                    value = urlsafe_b64encode(sha256(recorded).digest()).rstrip(b'=').decode()
+                    entry.hash = SimpleNamespace(mode='sha256', value=value)
+                files.append(entry)
+            return notices(SimpleNamespace(files=files, locate_file=lambda entry: path))
+
+    def test_installed_parser_notices(self):
+        from tools.parser_notices import inventory, PARSERS
+        records = inventory()
+        self.assertEqual({key.split('==')[0] for key in records}, set(PARSERS))
+        print('Parser notices '+json.dumps(records, sort_keys=True), flush=True)
+
+    def test_nested_notices_keep_distinct_paths(self):
+        names = ('one/LICENSE', 'two/LICENSE')
+        self.assertEqual(set(self.check_fixture(names=names)), set(names))
+
+    def test_missing_record(self):
+        with self.assertRaises(ValueError):
+            self.check_fixture(recorded=None)
+
+    def test_missing_notice(self):
+        with self.assertRaises(ValueError):
+            self.check_fixture(names=())
+
+    def test_empty_notice(self):
+        with self.assertRaises(ValueError):
+            self.check_fixture(data=b' ', recorded=b' ')
+
+    def test_modified_notice(self):
+        with self.assertRaises(ValueError):
+            self.check_fixture(data=b'changed')
+
+    def test_ambiguous_notice(self):
+        for names in (('../LICENSE',), ('LICENSE', 'LICENSE')):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                self.check_fixture(names=names)
