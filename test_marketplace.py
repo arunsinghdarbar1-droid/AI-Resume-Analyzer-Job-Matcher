@@ -193,7 +193,7 @@ class PackageSources(TestCase):
 
 
 class ParserNotices(TestCase):
-    def check_fixture(self, data=b'notice', recorded=b'notice', names=('LICENSE',)):
+    def check_fixture(self, data=b'notice', recorded=b'notice', names=('LICENSE',), normalize_crlf=False):
         from base64 import urlsafe_b64encode
         from hashlib import sha256
         from importlib.metadata import PackagePath
@@ -211,13 +211,28 @@ class ParserNotices(TestCase):
                     value = urlsafe_b64encode(sha256(recorded).digest()).rstrip(b'=').decode()
                     entry.hash = SimpleNamespace(mode='sha256', value=value)
                 files.append(entry)
-            return notices(SimpleNamespace(files=files, locate_file=lambda entry: path))
+            return notices(SimpleNamespace(files=files, locate_file=lambda entry: path), normalize_crlf=normalize_crlf)
 
     def test_installed_parser_notices(self):
         from tools.parser_notices import inventory, PARSERS
         records = inventory()
         self.assertEqual({key.split('==')[0] for key in records}, set(PARSERS))
         print('Parser notices '+json.dumps(records, sort_keys=True), flush=True)
+        normalized = inventory(normalize_crlf=True)
+        self.assertEqual(set(normalized), set(records))
+        print('Parser LF notices '+json.dumps(normalized, sort_keys=True), flush=True)
+
+    def test_line_endings_only_after_record_check(self):
+        win, unix = b'line one\r\nline two', b'line one\nline two'
+        self.assertNotEqual(self.check_fixture(win, win), self.check_fixture(unix, unix))
+        self.assertEqual(self.check_fixture(win, win, normalize_crlf=True), self.check_fixture(unix, unix))
+        with self.assertRaises(ValueError):
+            self.check_fixture(win, unix, normalize_crlf=True)
+
+    def test_preserve_other_whitespace(self):
+        data = b'notice \r'
+        self.assertEqual(self.check_fixture(data, data, normalize_crlf=True), self.check_fixture(data, data))
+        self.assertNotEqual(self.check_fixture(data, data, normalize_crlf=True), self.check_fixture())
 
     def test_nested_notices_keep_distinct_paths(self):
         names = ('one/LICENSE', 'two/LICENSE')

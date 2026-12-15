@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 PARSERS = ('lxml', 'pypdf', 'python-docx', 'typing_extensions')
 
 
-def notices(dist):
+def notices(dist, *, normalize_crlf=False):
     """Return relative notice names and SHA-256 digests without local paths."""
     result = {}
     for entry in dist.files or ():
@@ -25,20 +25,28 @@ def notices(dist):
         digest = sha256(data)
         if not data.strip() or urlsafe_b64encode(digest.digest()).rstrip(b'=').decode('ascii') != record.value:
             raise ValueError('Empty or modified notice')
+        # Only normalize after verifying the original bytes against RECORD.
+        if normalize_crlf:
+            digest = sha256(data.replace(b'\r\n', b'\n'))
         result[name] = digest.hexdigest()
     if not result:
         raise ValueError('No wheel notices found')
     return result
 
 
-def inventory():
+def inventory(*, normalize_crlf=False):
     records = {}
     for package in PARSERS:
         dist = distribution(package)
-        for name, digest in notices(dist).items():
+        for name, digest in notices(dist, normalize_crlf=normalize_crlf).items():
             records[f'{package}=={dist.version}/{name}'] = digest
     return records
 
 
 if __name__ == '__main__':
-    print(json.dumps(inventory(), indent=2, sort_keys=True))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--normalize-crlf', action='store_true',
+                        help='Compare notice text with CRLF converted to LF after RECORD validation')
+    args = parser.parse_args()
+    print(json.dumps(inventory(normalize_crlf=args.normalize_crlf), indent=2, sort_keys=True))
