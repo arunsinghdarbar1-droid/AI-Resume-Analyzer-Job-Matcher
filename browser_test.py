@@ -206,7 +206,15 @@ def check(browser, url):
     page.wait_for_selector('article')
     assert page.locator('article').count()==12
     assert page.locator('article h2').first.inner_text()=='Data Analyst'
-    page.click('#studioNav')
+    page.set_viewport_size({"width": 320, "height": 640})
+    for tab, section in [('saved','job'),('lab','lab'),('track','track'),('profile','profile'),
+                         ('jobs','job'),('studio','studio')]:
+        page.locator('#'+tab+'Nav').press('Enter')
+        heading = page.locator('#'+section+'View h1').first
+        assert heading.evaluate('h => document.activeElement === h && h.tabIndex === -1'), tab
+        assert page.get_attribute('nav [aria-current="page"]','id') == tab+'Nav'
+        assert page.evaluate('document.body.scrollWidth') <= 320, tab
+    page.set_viewport_size({"width":1280, "height":800})
     page.click("#auditResume")
     page.wait_for_selector("#auditResult progress")
     page.click("#theme")
@@ -321,6 +329,7 @@ def check(browser, url):
     page.wait_for_selector('article:first-child button:has-text("Saved")')
     page.fill('#custom','Python and Docker')
     page.click('#compare')
+    assert page.locator('#count').evaluate('n => document.activeElement === n')
     assert page.locator('article h2').first.inner_text()=='Your job description'
     page.locator('article:first-child').get_by_text('Compare roles').click()
     assert page.input_value('#focusRole') == 'Your job description'
@@ -332,8 +341,23 @@ def check(browser, url):
     before, after = map(int, page.inner_text('#forecast').replace('%','').split('→'))
     assert before < after <= 100
     page.locator('#tasks input').first.check()
+    review_files = []
+    def capture_review(download):
+        review_files.append(download.suggested_filename)
+    page.on('download', capture_review)
+    messages = []
+    def decline(dialog):
+        messages.append(dialog.message)
+        dialog.dismiss()
+    page.once('dialog', decline)
+    page.locator('#exportLab').press('Enter')
+    assert len(messages)==1 and 'unencrypted' in messages[0] and not review_files
+    page.once('dialog', lambda dialog: dialog.accept())
     with page.expect_download() as download:
-        page.click('#exportLab')
+        page.locator('#exportLab').press('Enter')
+    page.remove_listener('download', capture_review)
+    assert review_files == [download.value.suggested_filename]
+    assert 'Keep the review file private' in page.inner_text('#toast')
     report = download.value.path().read_text(encoding='utf-8')
     assert 'Docker' in report and 'demo@example.com' not in report
     assert 'Python · ' in report and 'sales dashboard' not in report and 'Demo User' not in report

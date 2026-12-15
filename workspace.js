@@ -214,6 +214,7 @@ function renderPlan(r) {
   progress();
 }
 $('exportLab').onclick=()=>{
+  if(!confirm('Download an unencrypted text review with role scores, skills, evidence locations and a practice plan? The file remains on this device after you delete your profile.'))return;
   const rows=[roleByTitle(focusTitle),roleByTitle(secondTitle)];
   const report=['RoleLens · comparison review',localDay(),'Scores describe text overlap only.'];
   report.push($('versus').textContent);
@@ -226,6 +227,7 @@ $('exportLab').onclick=()=>{
   const url=URL.createObjectURL(new Blob([report.join('\n')],{type:'text/plain;charset=utf-8'}));
   const a=add(document.body,'a','');
   a.href=url; a.download='RoleLens-review-'+localDay()+'.txt';a.click();a.remove();
+  notice('Download requested. Keep the review file private.');
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 };
 

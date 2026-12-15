@@ -25,7 +25,7 @@ header{background:white;border-bottom:1px solid #dce4ef}nav,main{width:min(1170p
 <small>Local accounts only. Use a unique password. Your encrypted profile stays in this browser at this file location. No password recovery or cloud sync.</small>
 </form></div></div>
 <div id="welcome" class="welcome" hidden><div><span class="mark"></span><h1>Welcome to RoleLens,<span class="mint" id="hello"></span></h1><button id="skip">Continue →</button></div></div>
-<div id="workspace" hidden><header><nav class="between"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="labNav" class="ghost">Match lab</button><button id="trackNav" class="ghost">Tracker</button><button id="studioNav" class="ghost">Studio</button><button class="ghost" aria-pressed="false" id="theme">Dark mode</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
+<div id="workspace" hidden><header><nav class="between" aria-label="Career workspace"><div class="brand"><span class="mark"></span>RoleLens</div><div class="flex"><button id="profileNav" class="ghost">Profile</button><button id="jobsNav" class="ghost">Jobs</button><button id="savedNav" class="ghost">Saved</button><button id="labNav" class="ghost">Match lab</button><button id="trackNav" class="ghost">Tracker</button><button id="studioNav" class="ghost">Studio</button><button class="ghost" aria-pressed="false" id="theme">Dark mode</button><button id="logout" class="ghost">Sign out ↗</button></div></nav></header>
 <main><div id="profileView" class="appear">
 <div class="banner"><small id="step">01 / PROFILE</small><h1 class="name" id="greet"></h1><p>Start with your resume or enter your details. Check the suggested fields before saving.</p></div>
 <div class="profile"><aside class="box"><h2>Resume import</h2>
@@ -581,6 +581,11 @@ $('profileForm').onsubmit=async e=>{
  try{await save();$('formError').textContent='';$('custom').value='';navigate('jobs')}
  catch{profile=before.profile;raw=before.raw;$('formError').textContent='Could not save. Check available browser storage.'}
 };
+function focusDestination(node){
+ node.tabIndex=-1;
+ node.focus({preventScroll:true});
+ node.scrollIntoView({block:'nearest'});
+}
 function navigate(target){
  if(target!=='profile'&&!profile.skills&&!raw){notice('Add your skills and save your profile first.');return}
  if(view==='studio'&&target==='studio')return;
@@ -608,11 +613,13 @@ function navigate(target){
   $('jobHeading').textContent=view==='saved'?'Saved roles':'Matches for '+profile.name.split(' ')[0];
   matches=rank(source(),$('custom').value);render()
  }
- window.scrollTo(0,0)
+ window.scrollTo(0,0);
+ const section=$(view==='jobs'||view==='saved'?'jobView':view+'View');
+ focusDestination(section.querySelector('h1'));
 }
 for(const id of ['profile','jobs','saved','lab','track','studio'])$(id+'Nav').onclick=()=>navigate(id);
 $('edit').onclick=()=>navigate('profile');
-$('compare').onclick=()=>{navigate('jobs');$('cards').scrollIntoView({block:'start'})};
+$('compare').onclick=()=>{navigate('jobs');focusDestination($('count'));$('count').scrollIntoView({block:'start'})};
 $('search').oninput=render;$('sort').onchange=render;
 function render(){
  displayStats();

@@ -117,3 +117,7 @@ Keep each action, skill and verified result together. Separate sentences on one 
 Decorated headings such as **Education**, Academic Details and Work History are recognized. Put headings on separate lines or before a colon. Check custom labels and date estimates manually.
 
 Local skill ZIPs use fixed timestamps, owner-only ZIP permission metadata and LF text. Compare archive hashes using the same Python and compression library versions. A rebuild of an earlier timestamped archive may change its hash even if every extracted file matches. Keep each archive with its own checksum manifest.
+
+### Keyboard navigation and comparison exports
+
+Activate a workspace navigation button with Enter to move focus to the new section heading. Tab continues into the section. Comparing a pasted job moves focus to the results count. Match Lab asks before downloading a plain-text review. Cancel leaves the comparison on screen. Keep the downloaded file private and delete it separately when finished.
